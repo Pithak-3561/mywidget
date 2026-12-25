@@ -38,7 +38,7 @@ test('a card follows a command to its end, and the next run knows how long it ta
   c.update({ procs: new Map(), over: new Map([[60, 1]]) }, 2012); assert.equal(card().status, 'fail');
 });
 test('dev servers and containers that a browser can open', () => {
-  const procs = list([1, 0, 'powershell', 'powershell'], [2, 1, 'node', npm + 'run dev'], [3, 2, 'cmd', 'cmd /c vite'], [4, 3, 'node', 'node "D:\\shop\\node_modules\\vite\\bin\\vite.js"'], [9, 0, 'node', 'node other.js']);
+  const procs = list([1, 0, 'powershell', 'powershell'], [2, 1, 'node', npm + 'run dev'], [3, 2, 'cmd', 'cmd /c vite'], [4, 3, 'node', 'node "D:/shop/node_modules/vite/bin/vite.js"'], [9, 0, 'node', 'node other.js']);
   const [s, ...rest] = P.servers({ procs, ports: [[5173, 4], [9229, 4], [60000, 4], [4000, 9]] });
   assert.equal(rest.length, 0); assert.deepEqual([s.port, s.kind, s.root, s.project], [5173, 'vite', 2, 'shop']);
   assert.deepEqual(P.containers('web|0.0.0.0:8081->80/tcp, [::]:8081->80/tcp\ndb|0.0.0.0:3306->3306/tcp\n').map(x => x.port), [8081]);
