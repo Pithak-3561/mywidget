@@ -1,6 +1,5 @@
 #!/usr/bin/env node
 'use strict';
-const { spawnSync } = require('child_process');
 const path = require('path');
 const S = require('../src/store');
 const settings = require('../src/settings');
@@ -61,11 +60,9 @@ async function main([cmd, ...args]) {
       return s.installed === s.of && s.current ? 0 : 1;
     }
     case 'update': {
-      open({ quit: true }); // Windows cannot replace a program that is running
-      await new Promise(r => setTimeout(r, 2500));
-      const r = spawnSync('npm', ['install', '-g', 'github:Pithak-3561/mywidget'], { stdio: 'inherit', shell: process.platform === 'win32' });
-      if (r.status === 0) open();
-      return r.status ?? 1;
+      const code = await require('../src/update').run({ hidden: args.includes('--hidden') });
+      console.log(code ? 'อัปเดตไม่สำเร็จ' : 'อัปเดตแล้ว');
+      return code;
     }
     case 'run': if (!args.length) break; return require('../src/run').run(args);
     case 'set': if (!args[0] || args[0].startsWith('--')) break; S.save(args[0], options(args.slice(1))); return 0;

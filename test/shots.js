@@ -26,4 +26,4 @@ const one = ([name, ...flags]) => new Promise(ok => {
   const t = setTimeout(() => p.kill(), 40000);
   p.on('close', c => { clearTimeout(t); console.log(name, c === 0 ? 'ok' : `failed (${c})`); ok(c === 0); });
 });
-Promise.all([['cards'], ['fold', '--fold'], ['bare', '--fold', '--bare']].map(one)).then(r => { fs.rmSync(box, { recursive: true, force: true }); process.exitCode = r.every(Boolean) ? 0 : 1; });
+Promise.all([['cards'], ['fold', '--fold'], ['bare', '--fold', '--bare'], ['update', '--update', '9.9.9'], ['update-bare', '--fold', '--bare', '--update', '9.9.9']].map(one)).then(r => { fs.rmSync(box, { recursive: true, force: true }); process.exitCode = r.every(Boolean) ? 0 : 1; });

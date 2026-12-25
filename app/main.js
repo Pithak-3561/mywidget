@@ -1,15 +1,17 @@
 'use strict';
-const { app, BrowserWindow, Tray, Menu, nativeImage, screen, ipcMain, shell } = require('electron');
+const { app, BrowserWindow, Tray, Menu, nativeImage, screen, ipcMain, shell, net } = require('electron');
 const fs = require('fs');
 const path = require('path');
 const S = require('../src/store');
 const { view, openable } = require('../src/view');
+const U = require('../src/update');
 
 const flag = n => process.argv.includes('--' + n);
 const value = n => { const i = process.argv.indexOf('--' + n); return i < 0 ? '' : process.argv[i + 1]; };
 const shot = value('shot'); // draws the window into a picture and leaves; used by the tests
 const WIDTH = 404, mac = process.platform === 'darwin';
 let win, tray, quitting = false, inside = false, dragging = null, away = 0, last = '';
+let news = shot && value('update') ? { version: value('update'), st: 'new' } : null; // a newer version: new, busy or fail
 
 if (shot) app.setPath('userData', path.join(app.getPath('temp'), 'mywidget-shot-' + process.pid));
 if (!shot && !app.requestSingleInstanceLock()) app.quit();
@@ -51,6 +53,8 @@ function create() {
     setInterval(push, 1000);
     setInterval(pointer, 120);
     watch();
+    look();
+    setInterval(look, 3600e3);
   });
   if (!shot) makeTray();
 }
@@ -64,10 +68,29 @@ function watch() {
   }
 }
 
+// net.fetch follows the proxy settings of the computer
+async function look() {
+  if (news?.st === 'busy' || S.config().checkUpdate === false) return;
+  try {
+    const version = await U.check((url, o) => net.fetch(url, o));
+    if (news?.st === 'busy') return;
+    news = version ? { version, st: U.failed() ? 'fail' : 'new' } : null;
+    push();
+  } catch { /* offline: it looks again in an hour */ }
+}
+function update() {
+  if (!news || news.st === 'busy') return;
+  const fail = () => { if (news) news.st = 'fail'; push(); };
+  news.st = 'busy';
+  push();
+  // the updater closes this window; still being here when it ends means it did not work
+  try { U.begin().on('error', fail).on('exit', fail); } catch { fail(); }
+}
+
 function push(force) {
   let v;
   try { v = view(); } catch (e) { fs.writeFileSync(path.join(S.home(), 'widget-error.log'), String(e.stack)); return; }
-  const state = { ...v, fold: flag('fold') || (!shot && !!S.config().fold), bare: flag('bare') || (!shot && !inside), platform: process.platform };
+  const state = { ...v, news, fold: flag('fold') || (!shot && !!S.config().fold), bare: flag('bare') || (!shot && !inside), platform: process.platform };
   const text = JSON.stringify(state);
   if (text === last && force !== true) return;
   last = text;
@@ -112,6 +135,7 @@ ipcMain.on('drag', (e, on) => {
   if (on) { const p = screen.getCursorScreenPoint(), b = win.getBounds(); dragging = { x: p.x - b.x, y: p.y - b.y }; } else if (dragging) { dragging = null; const [x, y] = win.getPosition(); S.saveConfig({ x, y }); }
 });
 ipcMain.on('fold', e => { if (from(e)) { S.saveConfig({ fold: !S.config().fold }); push(); } });
+ipcMain.on('update', e => { if (from(e) && !shot) update(); });
 ipcMain.on('hide', e => { if (from(e)) show(false); });
 // the window names a job and a position; the path itself is always read again from the job file
 const fileOf = (id, i) => { const j = view().jobs.find(x => x.id === id); return j?.files[i]?.path; };

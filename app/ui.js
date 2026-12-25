@@ -93,10 +93,24 @@ function drawMini(m, j) {
   m.go.title = tip; m.go.setAttribute('aria-label', `${j.label} ${j.title}`);
 }
 
+const news = button('', '', () => widget.update());
+news.append(art(el('span', 'arrow'), '<svg viewBox="0 0 14 14" width="14" height="14"><path d="M7 1v8M3.500 5.800 7 9.300l3.500-3.500M1.500 12.800h11"/></svg>'), el('b'), el('span', 'more'));
+$('news').append(news);
+function drawNews(n) {
+  $('news').hidden = !n;
+  if (!n) return;
+  $('news').className = `hit ${n.st}`;
+  news.disabled = n.st === 'busy';
+  set(news.children[1], n.st === 'busy' ? 'กำลังอัปเดต…' : n.st === 'fail' ? 'อัปเดตไม่สำเร็จ' : `มีรุ่นใหม่ ${n.version}`);
+  set(news.children[2], n.st === 'busy' ? 'จะปิดแล้วเปิดใหม่เอง' : n.st === 'fail' ? 'กดเพื่อลองใหม่' : 'กดเพื่ออัปเดต');
+  news.title = `${news.children[1].textContent} ${news.children[2].textContent}`; news.setAttribute('aria-label', news.title);
+}
+
 const gone = new Map(); // when a job seen in the row ended: its icon stays five more seconds
 function draw(s) {
   document.body.className = `${s.mood} ${s.fold ? 'fold' : ''} ${s.fold && s.bare ? 'bare' : ''} ${s.platform}`;
   set($('sum'), s.sum); $('sum').title = s.sum;
+  drawNews(s.news);
   const ids = new Set(s.jobs.map(j => j.id)), want = [], row = [];
   for (const [id, c] of cards) if (!ids.has(id)) { c.root.remove(); cards.delete(id); }
   for (const g of Object.keys(GROUPS)) {

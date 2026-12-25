@@ -12,7 +12,7 @@ svg { display: block; }
 
 #box { position: relative; padding: 27px 31px 31px; }
 #panel { position: absolute; inset: 16px; border-radius: 20px; border: 1px solid #33507F; background: linear-gradient(135deg, #16306B, #0F1C40 45%, #0B1530); box-shadow: 0 5px 14px #030A2073; transition: opacity .25s; }
-#head, #mini, #list { position: relative; }
+#head, #mini, #news, #list { position: relative; }
 #head { display: flex; align-items: center; height: 36px; cursor: move; transition: opacity .25s; }
 #face { position: relative; width: 36px; height: 30px; margin-right: 6px; display: grid; place-items: center; flex: none; }
 #dot { position: absolute; right: 1px; bottom: 0; width: 10px; height: 10px; border-radius: 50%; border: 1.5px solid #12265A; background: #64748B; }
@@ -70,6 +70,14 @@ h2 { flex: 1; min-width: 0; font-size: 14.5px; line-height: 22px; font-weight: 6
 .ask button { flex: 1; height: 38px; border-radius: 12px; display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 600; border: 1.5px solid #ffffff40; background: #ffffff1c; color: #E3ECFB; }
 .ask .yes { flex: 1.35; background: #4FD598; color: #0B2A1E; border-color: #ffffff66; }
 .ask button:hover { border-color: #fff; } .ask button:active { opacity: .75; } .ask svg { stroke-width: 2.2; }
+
+#news { margin-top: 6px; }
+#news button { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 38px; padding: 0 12px; border-radius: 12px; border: 1.5px solid #7FE4FF80; background: #1D4C86; text-align: left; }
+#news button:hover { border-color: #fff; } #news button:active { opacity: .75; } #news button:disabled { cursor: default; border-color: #ffffff30; }
+#news svg { fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; } #news .arrow { color: var(--run); }
+#news b { flex: 1; font-weight: 600; } #news .more { font-size: 12px; color: #D5E4FA; }
+#news.fail button { border-color: var(--fail); background: #5A2238; } #news.fail .arrow { color: var(--fail); }
+.bare #news { display: flex; justify-content: flex-end; } .bare #news button { width: auto; min-height: 28px; font-size: 12px; } .bare #news .more { display: none; }
 
 #mini { display: none; flex-wrap: wrap; justify-content: flex-end; gap: 0 8px; }
 .fold #mini { display: flex; }
