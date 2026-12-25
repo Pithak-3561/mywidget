@@ -104,6 +104,7 @@ h2 { flex: 1; min-width: 0; font-size: 14.5px; line-height: 22px; font-weight: 6
 .bubble .ask { position: relative; margin: -9px 0 0; gap: 3px; justify-content: center; }
 .bubble .ask button { flex: none; width: 25px; height: 25px; border-radius: 50%; } .bubble .ask .no { background: #33497F; color: #fff; }
 .bubble.idle .who { left: 10px; top: 8px; animation: none; }
+.rest .planet b { left: 4px; top: 2px; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; background: #22376F; border: 2px solid var(--c); color: #fff; font-size: 15px; font-weight: 600; }
 .bare #panel, .bare #head { opacity: 0; pointer-events: none; }
 .pic { width: 30px; } .pic[aria-pressed=true] { background: #ffffff2e; } #fold, #hide { width: 28px; }
 
@@ -113,6 +114,7 @@ h2 { flex: 1; min-width: 0; font-size: 14.5px; line-height: 22px; font-weight: 6
 .big .ring, .big .halo { left: 45px; top: 19px; z-index: 5; } .big .ring { fill: #2A4590; } .big .who { left: 54.500px; top: 28px; z-index: 6; } .big .badge { right: 38px; top: 16px; z-index: 13; } .big .tag { bottom: 8px; z-index: 14; }
 .rings { left: 0; top: 0; pointer-events: none; } .rings.back { z-index: 1; } .rings.front { z-index: 11; }
 .planet > .moon { position: absolute; left: 58.500px; top: 32.500px; width: 19px; height: 19px; will-change: transform; } .moon .dot { width: 6.500px; height: 6.500px; border-width: 1.1px; }
+.planet > .plus { left: 55px; top: 33.500px; width: auto; min-width: 26px; height: 17px; padding: 0 5px; border-radius: 9px; background: #0B1530; border: 1px solid #D29BF4; color: #F1E2FF; font-size: 10.500px; line-height: 15px; font-weight: 600; text-align: center; } .planet > .plus.t { border-color: #7AD6F8; color: #DDF5FF; }
 .big .ask { margin-top: -14px; z-index: 15; }
 
 .ghost { position: fixed !important; margin: 0 !important; z-index: 2; pointer-events: none; }

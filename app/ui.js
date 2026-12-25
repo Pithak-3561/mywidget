@@ -76,9 +76,14 @@ function ringArt(rings) {
   const draw = near => '<svg viewBox="-68 -42 136 93" width="136" height="93">' + Object.entries(rings).map(([k, [a, b]]) => `<g class="arcs ${k}">` + [[0, 7, 0.18], [-3.6, 1, 0.65], [0, 1.1, 0.9], [3.6, 0.8, 0.45]].map(([d, w, o]) => half(a + d, b + d * 0.42, near, w, k === 'a' ? '#D29BF4' : '#7AD6F8', o)).join('') + '</g>').join('') + '</svg>';
   return [draw(false), draw(true)];
 }
+// up to ten on a ring, those at work first; a sign on the ring counts the others
+function seats(list, ring) {
+  if (list.length <= 10) return list;
+  return [...list.filter(x => x.status === 'run'), ...list.filter(x => x.status !== 'run')].slice(0, 10).concat({ id: `more ${ring}`, more: list.length - 10 });
+}
 function drawOrbit(m, team) {
   team = team.filter(t => !t.gone);
-  const a = team.filter(t => t.kind === 'agent').slice(0, 10), t = team.filter(x => x.kind !== 'agent').slice(0, 10), form = (a.length ? 'a' : '') + (t.length ? 't' : '');
+  const a = seats(team.filter(t => t.kind === 'agent'), 'a'), t = seats(team.filter(x => x.kind !== 'agent'), 't'), form = (a.length ? 'a' : '') + (t.length ? 't' : '');
   m.kids ??= new Map();
   const had = m.rings || {};
   if (m.form !== form) {
@@ -93,9 +98,9 @@ function drawOrbit(m, team) {
   for (const [ring, list] of [['a', a], ['t', t]]) list.forEach((x, i) => {
     keep.add(x.id);
     let k = m.kids.get(x.id);
-    if (!k) { const e = art(el('span', 'moon'), Icons.helper(x, 19)); e.append(el('i', 'dot')); m.go.append(e); k = { e, wait: had[ring] ? 0 : 260 + 90 * i }; m.kids.set(x.id, k); }
-    k.e.lastChild.className = `dot ${x.status}`;
-    Object.assign(k, { ring, slot: 2 * Math.PI * i / list.length + (ring === 't' ? 0.8 : 0.4), size: list.length > 6 ? 0.8 : 1 });
+    if (!k) { const e = x.more ? el('span', `moon plus ${ring}`) : art(el('span', 'moon'), Icons.helper(x, 19)); if (!x.more) e.append(el('i', 'dot')); m.go.append(e); k = { e, wait: had[ring] ? 0 : 260 + 90 * i }; m.kids.set(x.id, k); }
+    if (x.more) set(k.e, `+${x.more}`); else k.e.lastChild.className = `dot ${x.status}`;
+    Object.assign(k, { ring, slot: 2 * Math.PI * i / list.length + (ring === 't' ? 0.8 : 0.4), size: x.more ? 1 : list.length > 10 ? 0.74 : list.length > 6 ? 0.8 : 1 });
   });
   for (const ring of Object.keys(m.rings)) for (let i = 0; i < 7; i++) { // dust between the lines of each ring
     const id = `dust ${ring}${i}`; keep.add(id);
@@ -205,11 +210,29 @@ function level(row) {
   row.forEach((b, i) => b.classList.toggle('low', lines.has(tops[i]) && !b.classList.contains('big')));
 }
 
+// The icons keep to one line. What does not fit is counted in a last icon, which opens the list; jobs that wait for an answer come first.
+const LINE = 342, tucks = s => s.fold && s.bare && s.tuck && s.web.length > 0; // the width inside the window
+function oneLine(row, s) {
+  const wide = b => (b.classList.contains('big') ? 136 : 54), behind = b => (tucks(s) ? 7 * Math.min(5, s.web.length) + (b.classList.contains('big') ? 41 : 0) : 0);
+  const fits = list => list.reduce((n, b) => n + wide(b) + 8, -8) + behind(list.at(-1)) <= LINE;
+  if (!row.length || fits(row)) return row;
+  const jobs = new Map(s.jobs.map(j => [minis.get(j.id)?.root, j]));
+  row = row.filter(b => ['run', 'wait'].includes(jobs.get(b)?.st)); // icons of jobs that just ended give way first
+  if (!row.length || fits(row)) return row;
+  if (!heads.rest) { heads.rest = el('div', 'bubble hit rest'); heads.rest.append(button('planet', '', () => widget.fold())); heads.rest.firstChild.append(el('b')); }
+  let n = row.length - 1;
+  while (n > 1 && !fits([...row.slice(0, n), heads.rest])) n--;
+  const left = row.slice(n).map(b => jobs.get(b)), go = heads.rest.firstChild;
+  heads.rest.className = `bubble hit rest${left.some(j => j.st === 'wait') ? ' wait' : ''}`;
+  set(go.firstChild, `+${left.length}`); go.title = left.map(j => `${j.label}: ${j.title}`).join('\n'); go.setAttribute('aria-label', `อีก ${left.length} งาน กดเพื่อดูทั้งหมด`);
+  return [...row.slice(0, n), heads.rest];
+}
+
 // While only icons float, those of the web pages wait behind the last job icon: level with it, each 7 px further right, up to five.
 // Behind an icon with rings they would tangle with the rings, so there they stand beside it. Offsets are used because moves in progress do not change them.
 let room = 0;
 function tuck(s, last) {
-  const nav = $('web'), mini = $('mini'), sites = [...nav.children].reverse(), on = s.fold && s.bare && s.tuck && !nav.hidden && !!last;
+  const nav = $('web'), mini = $('mini'), sites = [...nav.children].reverse(), on = tucks(s) && !!last;
   document.body.classList.toggle('tuck', on);
   const n = Math.min(5, sites.length), big = on && last.classList.contains('big'), want = on ? 7 * n + (big ? 41 : 0) : 0;
   if (want !== room) { mini.style.paddingRight = want ? `${want}px` : ''; room = want; }
@@ -338,9 +361,10 @@ function draw(s) {
   }
   for (const [id, m] of minis) if (!row.includes(m.root)) { m.root.remove(); minis.delete(id); gone.delete(id); }
   if (!row.length && s.fold) { if (!heads.idle) { heads.idle = el('div', 'bubble hit idle'); const b = button('planet', 'ผู้ช่วย AI ว่างอยู่', () => widget.fold()); b.append(art(el('span', 'who'), Icons.character('bot', 34))); heads.idle.append(b); } row.push(heads.idle); }
-  if (row.length !== $('mini').children.length || row.some((e, i) => $('mini').children[i] !== e)) $('mini').replaceChildren(...row);
-  level(row);
-  tuck(s, row.at(-1));
+  const line = oneLine(row, s);
+  if (line.length !== $('mini').children.length || line.some((e, i) => $('mini').children[i] !== e)) $('mini').replaceChildren(...line);
+  level(line);
+  tuck(s, line.at(-1));
   glide(was);
   widget.size($('box').getBoundingClientRect().height + ($('web').hidden ? 0 : $('web').getBoundingClientRect().height));
 }
