@@ -3,6 +3,10 @@ on:
   push:
   pull_request:
   workflow_dispatch:
+# a newer push makes the older run pointless, and Mac machines are few
+concurrency:
+  group: test-${{ github.ref }}
+  cancel-in-progress: true
 permissions:
   contents: read
 jobs:

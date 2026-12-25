@@ -13,7 +13,7 @@ test.after(() => fs.rmSync(box, { recursive: true, force: true }));
 const skill = d => { fs.mkdirSync(d, { recursive: true }); fs.writeFileSync(path.join(d, 'SKILL.md'), '---\nname: x\n---\n'); };
 
 test('the lists show names and hosts, never keys', async () => {
-  fs.writeFileSync(path.join(box, '.claude.json'), JSON.stringify({ cachedChromeExtensionInstalled: true, mcpServers: { web: { type: 'http', url: 'https://mcp.example.com/x?key=SECRET', headers: { a: 'SECRET' } }, here: { command: 'npx', args: ['-y', 'some-pack', '--key=SECRET'], env: { K: 'SECRET' } } }, projects: { [box]: { mcpServers: { one: { command: 'x' } } }, '/no/such/dir': { mcpServers: { lost: { command: 'x' } } } } }));
+  fs.writeFileSync(path.join(box, '.claude.json'), JSON.stringify({ cachedChromeExtensionInstalled: true, mcpServers: { web: { type: 'http', url: 'https://mcp.example.com/x?key=SECRET', headers: { a: 'SECRET' } }, here: { command: 'npx', args: ['-y', 'some-pack', '--key=SECRET'], env: { K: 'SECRET' } } }, projects: { [box]: { mcpServers: { one: { command: 'x' } } }, [path.join(box, 'gone')]: { mcpServers: { lost: { command: 'x' } } } } }));
   const l = await A.list();
   assert.deepEqual(l.mcp.map(x => [x.name, !!x.can]), [['web', true], ['here', true], ['one', true], ['lost', false], ['Claude in Chrome', false]]);
   assert.ok(!JSON.stringify(l).includes('SECRET')); assert.match(l.mcp[0].note, /mcp\.example\.com/);
