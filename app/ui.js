@@ -72,32 +72,34 @@ function drawTeam(c, team) {
 // Helpers circle a job's icon: agents on one ring, everything else on the other. Those in front pass over the icon, those behind go under it.
 const TILT = -0.27, orbits = new Set(), calm = matchMedia('(prefers-reduced-motion: reduce)');
 function ringArt(rings) {
-  const deg = TILT * 180 / Math.PI, half = (a, b, near, w, c, o) => `<path d="M${-a} 0A${a} ${b} 0 0 ${near ? 0 : 1} ${a} 0" transform="rotate(${deg})" fill="none" stroke="${c}" stroke-width="${w}" opacity="${near ? o : o / 2}"/>`;
-  const draw = near => '<svg viewBox="-68 -42 136 93" width="136" height="93">' + Object.entries(rings).map(([k, [a, b]]) => [[0, 7, 0.18], [-3.6, 1, 0.65], [0, 1.1, 0.9], [3.6, 0.8, 0.45]].map(([d, w, o]) => half(a + d, b + d * 0.42, near, w, k === 'a' ? '#D29BF4' : '#7AD6F8', o)).join('')).join('') + '</svg>';
+  const deg = TILT * 180 / Math.PI, half = (a, b, near, w, c, o) => `<path pathLength="1" d="M${-a} 0A${a} ${b} 0 0 ${near ? 0 : 1} ${a} 0" transform="rotate(${deg})" fill="none" stroke="${c}" stroke-width="${w}" opacity="${near ? o : o / 2}"/>`;
+  const draw = near => '<svg viewBox="-68 -42 136 93" width="136" height="93">' + Object.entries(rings).map(([k, [a, b]]) => `<g class="arcs ${k}">` + [[0, 7, 0.18], [-3.6, 1, 0.65], [0, 1.1, 0.9], [3.6, 0.8, 0.45]].map(([d, w, o]) => half(a + d, b + d * 0.42, near, w, k === 'a' ? '#D29BF4' : '#7AD6F8', o)).join('') + '</g>').join('') + '</svg>';
   return [draw(false), draw(true)];
 }
 function drawOrbit(m, team) {
   team = team.filter(t => !t.gone);
   const a = team.filter(t => t.kind === 'agent').slice(0, 10), t = team.filter(x => x.kind !== 'agent').slice(0, 10), form = (a.length ? 'a' : '') + (t.length ? 't' : '');
   m.kids ??= new Map();
+  const had = m.rings || {};
   if (m.form !== form) {
     m.form = form;
     m.rings = { ...(a.length && { a: t.length ? [42, 14] : [50, 17] }), ...(t.length && { t: a.length ? [59, 22] : [50, 17] }) };
     m.back?.remove(); m.front?.remove(); m.back = m.front = null;
     if (form) { const [b, f] = ringArt(m.rings); m.back = art(el('span', 'rings back'), b); m.front = art(el('span', 'rings front'), f); m.go.prepend(m.back); m.go.append(m.front); }
   }
+  m.fresh = [...(m.fresh || []), ...Object.keys(m.rings)].filter((k, i, all) => m.rings[k] && (!had[k] || m.fresh?.includes(k)) && all.indexOf(k) === i); // rings not drawn yet
   if (form) orbits.add(m); else orbits.delete(m);
   const keep = new Set();
   for (const [ring, list] of [['a', a], ['t', t]]) list.forEach((x, i) => {
     keep.add(x.id);
     let k = m.kids.get(x.id);
-    if (!k) { const e = art(el('span', 'moon'), Icons.helper(x, 19)); e.append(el('i', 'dot')); m.go.append(e); k = { e, grow: 0 }; m.kids.set(x.id, k); }
+    if (!k) { const e = art(el('span', 'moon'), Icons.helper(x, 19)); e.append(el('i', 'dot')); m.go.append(e); k = { e, wait: had[ring] ? 0 : 260 + 90 * i }; m.kids.set(x.id, k); }
     k.e.lastChild.className = `dot ${x.status}`;
     Object.assign(k, { ring, slot: 2 * Math.PI * i / list.length + (ring === 't' ? 0.8 : 0.4), size: list.length > 6 ? 0.8 : 1 });
   });
   for (const ring of Object.keys(m.rings)) for (let i = 0; i < 7; i++) { // dust between the lines of each ring
     const id = `dust ${ring}${i}`; keep.add(id);
-    if (!m.kids.has(id)) { const e = el('span', 'dust'); e.style.width = e.style.height = `${1.6 + i % 3 * 0.5}px`; m.go.append(e); m.kids.set(id, { e, grow: 0 }); }
+    if (!m.kids.has(id)) { const e = el('span', 'dust'); e.style.width = e.style.height = `${1.6 + i % 3 * 0.5}px`; m.go.append(e); m.kids.set(id, { e, wait: 420 + 60 * i }); }
     Object.assign(m.kids.get(id), { ring, slot: i * 2.39, size: 1, off: (i * 37) % 7 - 3 });
   }
   for (const [id, k] of m.kids) if (!keep.has(id)) { k.e.remove(); m.kids.delete(id); }
@@ -110,10 +112,13 @@ function place(m, at) {
   for (const k of m.kids.values()) {
     const dust = k.off !== undefined, speed = k.ring === 'a' ? (dust ? 0.95 : 0.7) : dust ? 0.62 : 0.46;
     k.cur = k.cur === undefined ? k.slot : k.cur + turnBy(k.slot - k.cur) * 0.15; // slides to its new place when others come or go
-    k.grow = calm.matches ? 1 : k.grow + (1 - k.grow) * 0.15;
-    const [a0, b0] = m.rings[k.ring], a = a0 + (k.off || 0) * 1.1, b = b0 + (k.off || 0) * 0.46, w = k.cur + at * speed, x = a * Math.cos(w), y = b * Math.sin(w), near = Math.sin(w);
-    k.e.style.transform = `translate(${x * Math.cos(TILT) - y * Math.sin(TILT)}px, ${x * Math.sin(TILT) + y * Math.cos(TILT)}px) scale(${k.size * k.grow * (0.91 + 0.17 * near)})`;
-    k.e.style.zIndex = near > 0 ? 12 : 2; k.e.style.opacity = (0.8 + 0.2 * near) * (dust ? 0.75 : 1);
+    // it springs out of the middle to its ring, a little too far and back
+    k.from ??= at * 1000 + k.wait;
+    const p = calm.matches ? 1 : Math.min(1, Math.max(0, (at * 1000 - k.from) / 620)), grow = 1 + 2.3 * (p - 1) ** 3 + 1.3 * (p - 1) ** 2;
+    k.r = k.r && !calm.matches ? k.r.map((v, i) => v + (m.rings[k.ring][i] - v) * 0.15) : m.rings[k.ring];
+    const [a0, b0] = k.r.map(v => v * grow), a = a0 + (k.off || 0) * 1.1, b = b0 + (k.off || 0) * 0.46, w = k.cur + at * speed, x = a * Math.cos(w), y = b * Math.sin(w), near = Math.sin(w);
+    k.e.style.transform = `translate(${x * Math.cos(TILT) - y * Math.sin(TILT)}px, ${x * Math.sin(TILT) + y * Math.cos(TILT)}px) scale(${k.size * Math.max(0.3, grow) * (0.91 + 0.17 * near)})`;
+    k.e.style.zIndex = near > 0 ? 12 : 2; k.e.style.opacity = (0.8 + 0.2 * near) * (dust ? 0.75 : 1) * Math.min(1, p * 5); // hidden by opacity: a layer first drawn at scale 0 stays empty
   }
 }
 function turn(now) {
@@ -121,6 +126,13 @@ function turn(now) {
   if (!orbits.size) { turning = false; return; }
   if (now - shown > 30 && !calm.matches) { shown = now; for (const m of orbits) if (m.root.offsetParent) place(m, now / 1000); }
   requestAnimationFrame(turn);
+}
+
+// A new ring is drawn by a point of light: along the front, then back behind the icon, which hops as it closes.
+function ringBorn(m, rings, wait, hop) {
+  const half = (box, k, from, delay) => { for (const e of box.querySelectorAll(`.arcs.${k} path`)) e.animate([{ strokeDasharray: '1 1', strokeDashoffset: from }, { strokeDasharray: '1 1', strokeDashoffset: 0 }], { duration: 340, delay, easing: from > 0 ? 'ease-in' : 'ease-out', fill: 'backwards' }); };
+  rings.forEach((k, i) => { half(m.front, k, 1, wait + 140 * i); half(m.back, k, -1, wait + 140 * i + 340); });
+  if (hop) m.who.animate([{ scale: 1 }, { scale: 0.78, offset: 0.25 }, { scale: 1.16, offset: 0.6 }, { scale: 1 }], { duration: 620, easing: 'ease-in-out' });
 }
 
 // Web pages served from this computer: one icon per port under the widget. After a few seconds they gather into a small stack; pointing at it spreads them.
@@ -159,7 +171,9 @@ function born(b, wait) {
   run(light, [{ scale: 0.9, opacity: 0 }, { opacity: 0.55, offset: 0.25 }, { scale: 1.42, opacity: 0 }], 760, 90);
   setTimeout(() => light.remove(), wait + 900);
   for (const e of site ? all(':scope > svg') : all('.who')) { run(e, [{ translate: '0 9px', scale: 0.55 }, { translate: '0 0', scale: 1 }], 480, 110, SPRING); run(e, [{ opacity: 0 }, { opacity: 1 }], 180, 110, 'ease-out'); }
-  for (const e of all(`.badge, .tag, .ask, .rings, .moon${document.body.classList.contains('tuck') ? '' : ', small'}`)) run(e, [{ opacity: 0 }, { opacity: getComputedStyle(e).opacity }], 260, 300, 'ease-out');
+  const m = [...orbits].find(o => o.root === b);
+  if (m) { ringBorn(m, Object.keys(m.rings), wait + 260); m.fresh = []; for (const k of m.kids.values()) { k.wait = Math.max(k.wait, 260); k.from = performance.now() + wait + 260 + k.wait; } }
+  for (const e of all(`.badge, .tag, .ask${document.body.classList.contains('tuck') ? '' : ', small'}`)) run(e, [{ opacity: 0 }, { opacity: getComputedStyle(e).opacity }], 260, 300, 'ease-out');
 }
 function leave(b, at) {
   const g = b.cloneNode(true);
@@ -181,6 +195,7 @@ function glide(was) {
     if (Math.abs(x) + Math.abs(y) > 1) b.glide = b.animate([{ translate: `${x}px ${y}px` }, { translate: '0 0' }], { duration: 460, easing: SOFT });
   }
   for (const [b, at] of was) if (!b.isConnected) leave(b, at);
+  for (const m of orbits) if (m.fresh.length && m.root.offsetParent) { ringBorn(m, m.fresh, 0, true); m.fresh = []; }
 }
 
 // An icon with rings is taller: plain icons in the same line move down so that all circles are level.
