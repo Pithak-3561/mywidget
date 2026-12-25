@@ -34,8 +34,8 @@ function helpers(id, now) {
   return S.list(S.teamDir()).filter(f => path.basename(f).startsWith(id + '-')).map(f => S.readJson(f, null)).filter(Boolean).map(t => {
     const age = now - (t.updated || 0), silent = t.kind !== 'watch' && t.status === 'run' && age > 900; // a watch is silent until it ends
     const st = silent ? 'done' : t.status;
-    return { id: t.id, kind: t.kind, type: String(t.type || ''), name: short(t.name || (t.kind === 'agent' ? 'ผู้ช่วย' : t.type) || '', 40), status: st, gone: ['done', 'fail'].includes(st) && age > 6, started: t.started };
-  }).filter(t => !t.gone).sort((a, b) => a.kind.localeCompare(b.kind) || a.started - b.started);
+    return { id: t.id, kind: t.kind, count: t.count || 0, step: String(t.step || ''), type: String(t.type || ''), name: short(t.name || (t.kind === 'agent' ? 'ผู้ช่วย' : t.type) || '', 40), status: st, gone: ['done', 'fail'].includes(st) && age > 6, started: t.started };
+  }).sort((a, b) => a.kind.localeCompare(b.kind) || a.started - b.started);
 }
 
 function job(file, now) {
@@ -68,6 +68,6 @@ const ORDER = { wait: 0, run: 1, stale: 2, fail: 3, done: 4 };
 function view(now = S.now()) {
   const jobs = S.list(S.tasksDir()).map(f => job(f, now)).filter(Boolean).sort((a, b) => ORDER[a.st] - ORDER[b.st] || b.started - a.started);
   const wait = jobs.filter(j => j.st === 'wait').length, run = jobs.filter(j => j.st === 'run').length;
-  return { jobs, mood: wait ? 'wait' : run ? 'run' : jobs.length ? 'done' : 'idle', sum: wait ? `รอคำตอบจากคุณ ${wait} รายการ` : run ? `กำลังดำเนินการ ${run} รายการ` : jobs.length ? 'เสร็จเรียบร้อยทุกรายการ' : 'ผู้ช่วย AI' };
+  return { jobs, mood: wait ? 'wait' : run ? 'run' : jobs.length ? 'done' : 'idle', sum: wait ? `รอคำตอบ ${wait} งาน` : run ? `กำลังทำ ${run} งาน` : jobs.length ? 'เสร็จทุกงาน' : 'ผู้ช่วย AI' };
 }
 module.exports = { view, openable, fileTiles, span };

@@ -1,6 +1,6 @@
 {
   "name": "mywidget",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Desktop widget that shows what Claude Code is doing, on Windows and macOS",
   "repository": "github:Pithak-3561/mywidget",
   "bin": {

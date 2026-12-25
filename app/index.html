@@ -12,6 +12,9 @@
   <header id="head" class="hit">
     <span id="face"><span id="ping"></span><span id="bot"></span><i id="dot"></i></span>
     <h1 id="sum" role="status"></h1>
+    <button id="shell" class="tool pic" title="เปิด PowerShell" aria-label="เปิด terminal"></button>
+    <button id="quota" class="tool pic" title="โควตา Claude และเครดิต" aria-label="เปิดหรือปิดโควตาและเครดิต"></button>
+    <button id="sys" class="tool pic" title="สถานะเครื่อง" aria-label="เปิดหรือปิดสถานะเครื่อง"></button>
     <button id="fold" class="tool" title="ย่อหรือขยาย" aria-label="ย่อหรือขยาย"><svg viewBox="0 0 12 8" width="12" height="8"><path d="M1 6.5 6 1.5l5 5"/></svg></button>
     <button id="hide" class="tool" title="ซ่อน (งานยังทำต่อตามปกติ)" aria-label="ซ่อน widget"><svg viewBox="0 0 11 11" width="11" height="11"><path d="M1 1l9 9M10 1l-9 9"/></svg></button>
   </header>
@@ -19,6 +22,7 @@
   <div id="news" class="hit" role="status" hidden></div>
   <section id="list" class="hit" aria-label="รายการงาน"></section>
 </main>
+<nav id="web" class="hit" aria-label="เว็บที่เปิดอยู่ในเครื่อง" hidden></nav>
 <script src="icons.js"></script>
 <script src="ui.js"></script>
 </body>

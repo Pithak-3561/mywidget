@@ -28,6 +28,123 @@ function askButtons(id, big) {
   return box;
 }
 
+function mateTip(m) {
+  const now = m.kind === 'mcp' ? `ใช้ไป ${m.count} ครั้ง${m.status === 'run' ? '  ·  กำลังใช้งาน' : ''}` : m.kind === 'watch' ? { run: 'กำลังเฝ้าอยู่ จะทำต่อเมื่อเสร็จ', done: 'เฝ้าเสร็จแล้ว' }[m.status] : { run: 'กำลังทำงาน', done: 'เสร็จแล้ว' }[m.status];
+  return [m.name, m.step, now || 'ไม่สำเร็จ'].filter(Boolean).join('\n');
+}
+
+// One pill per kind of helper: agents by role with how many are done, Chrome, MCP servers, watches, commands
+const ROLES = { Explore: 'สำรวจข้อมูล', 'general-purpose': 'ผู้ช่วยทั่วไป', claude: 'ผู้ช่วยทั่วไป', fork: 'ผู้ช่วยแยกร่าง', Plan: 'วางแผน', 'web-fetch': 'อ่านเว็บ', 'claude-code-guide': 'คู่มือ Claude' };
+const CMDS = { build: 'build', test: 'ทดสอบ', lint: 'ตรวจโค้ด', types: 'ตรวจ type', db: 'ฐานข้อมูล', install: 'ติดตั้ง' };
+function groupOf(m) {
+  if (m.kind === 'agent') { const n = ROLES[m.type] || m.type || 'ผู้ช่วย'; return ['1' + n, n]; }
+  if (m.kind === 'mcp') return m.type === 'chrome' ? ['2', 'Chrome'] : ['3', 'MCP'];
+  if (m.kind === 'watch') return ['4', 'กำลังเฝ้า'];
+  return ['5' + m.type, CMDS[m.type] || 'คำสั่ง'];
+}
+function drawTeam(c, team) {
+  const groups = new Map();
+  for (const m of team) { const [k, name] = groupOf(m); if (!groups.has(k)) groups.set(k, { name, all: [] }); groups.get(k).all.push(m); }
+  c.pills ??= new Map();
+  const want = [], live = new Set();
+  for (const [k, g] of [...groups].sort((x, y) => (x[0] < y[0] ? -1 : 1))) {
+    const here = g.all.filter(m => !m.gone), done = g.all.filter(m => ['done', 'fail'].includes(m.status)).length;
+    if (!here.length) continue;
+    let p = c.pills.get(k);
+    if (!p) { p = { root: el('span', 'pill'), who: el('span', 'crowd'), text: el('span'), kids: new Map() }; p.root.append(p.who, p.text); c.pills.set(k, p); }
+    live.add(k); want.push(p.root);
+    const ids = new Set(here.map(m => m.id));
+    for (const [id, e] of p.kids) if (!ids.has(id)) { e.remove(); p.kids.delete(id); }
+    for (const m of here) {
+      let e = p.kids.get(m.id);
+      if (!e) { e = art(el('span', 'who'), Icons.helper(m, 21)); e.append(el('i')); p.kids.set(m.id, e); p.who.append(e); }
+      if (e.className !== `who ${m.status}`) { e.className = `who ${m.status}`; e.lastChild.className = `dot ${m.status}`; }
+      const tip = mateTip(m); if (e.title !== tip) e.title = tip;
+    }
+    const n = g.all.length, left = n - done;
+    set(p.text, k[0] === '1' ? `${g.name} ${done}/${n}` : k === '3' && n === 1 ? here[0].name : k === '4' ? (left > 1 ? `${g.name} ${left} งาน` : left ? g.name : 'เฝ้าเสร็จแล้ว') : k[0] === '5' && n > 1 ? `${g.name} ${done}/${n}` : g.name);
+  }
+  for (const k of c.pills.keys()) if (!live.has(k)) c.pills.delete(k);
+  c.team.hidden = !want.length;
+  if (want.length !== c.team.children.length || want.some((e, i) => c.team.children[i] !== e)) c.team.replaceChildren(...want);
+}
+
+// Helpers circle a job's icon: agents on one ring, everything else on the other. Those in front pass over the icon, those behind go under it.
+const TILT = -0.27, orbits = new Set(), calm = matchMedia('(prefers-reduced-motion: reduce)');
+function ringArt(rings) {
+  const deg = TILT * 180 / Math.PI, half = (a, b, near, w, c, o) => `<path d="M${-a} 0A${a} ${b} 0 0 ${near ? 0 : 1} ${a} 0" transform="rotate(${deg})" fill="none" stroke="${c}" stroke-width="${w}" opacity="${near ? o : o / 2}"/>`;
+  const draw = near => '<svg viewBox="-68 -42 136 93" width="136" height="93">' + Object.entries(rings).map(([k, [a, b]]) => [[0, 7, 0.18], [-3.6, 1, 0.65], [0, 1.1, 0.9], [3.6, 0.8, 0.45]].map(([d, w, o]) => half(a + d, b + d * 0.42, near, w, k === 'a' ? '#D29BF4' : '#7AD6F8', o)).join('')).join('') + '</svg>';
+  return [draw(false), draw(true)];
+}
+function drawOrbit(m, team) {
+  team = team.filter(t => !t.gone);
+  const a = team.filter(t => t.kind === 'agent').slice(0, 10), t = team.filter(x => x.kind !== 'agent').slice(0, 10), form = (a.length ? 'a' : '') + (t.length ? 't' : '');
+  m.kids ??= new Map();
+  if (m.form !== form) {
+    m.form = form;
+    m.rings = { ...(a.length && { a: t.length ? [42, 14] : [50, 17] }), ...(t.length && { t: a.length ? [59, 22] : [50, 17] }) };
+    m.back?.remove(); m.front?.remove(); m.back = m.front = null;
+    if (form) { const [b, f] = ringArt(m.rings); m.back = art(el('span', 'rings back'), b); m.front = art(el('span', 'rings front'), f); m.go.prepend(m.back); m.go.append(m.front); }
+  }
+  if (form) orbits.add(m); else orbits.delete(m);
+  const keep = new Set();
+  for (const [ring, list] of [['a', a], ['t', t]]) list.forEach((x, i) => {
+    keep.add(x.id);
+    let k = m.kids.get(x.id);
+    if (!k) { const e = art(el('span', 'moon'), Icons.helper(x, 19)); e.append(el('i', 'dot')); m.go.append(e); k = { e, grow: 0 }; m.kids.set(x.id, k); }
+    k.e.lastChild.className = `dot ${x.status}`;
+    Object.assign(k, { ring, slot: 2 * Math.PI * i / list.length + (ring === 't' ? 0.8 : 0.4), size: list.length > 6 ? 0.8 : 1 });
+  });
+  for (const ring of Object.keys(m.rings)) for (let i = 0; i < 7; i++) { // dust between the lines of each ring
+    const id = `dust ${ring}${i}`; keep.add(id);
+    if (!m.kids.has(id)) { const e = el('span', 'dust'); e.style.width = e.style.height = `${1.6 + i % 3 * 0.5}px`; m.go.append(e); m.kids.set(id, { e, grow: 0 }); }
+    Object.assign(m.kids.get(id), { ring, slot: i * 2.39, size: 1, off: (i * 37) % 7 - 3 });
+  }
+  for (const [id, k] of m.kids) if (!keep.has(id)) { k.e.remove(); m.kids.delete(id); }
+  if (orbits.size && !turning) { turning = true; requestAnimationFrame(turn); }
+  if (calm.matches) place(m, 0);
+}
+const turnBy = d => d - 2 * Math.PI * Math.round(d / (2 * Math.PI));
+let turning = false, shown = 0;
+function place(m, at) {
+  for (const k of m.kids.values()) {
+    const dust = k.off !== undefined, speed = k.ring === 'a' ? (dust ? 0.95 : 0.7) : dust ? 0.62 : 0.46;
+    k.cur = k.cur === undefined ? k.slot : k.cur + turnBy(k.slot - k.cur) * 0.15; // slides to its new place when others come or go
+    k.grow = calm.matches ? 1 : k.grow + (1 - k.grow) * 0.15;
+    const [a0, b0] = m.rings[k.ring], a = a0 + (k.off || 0) * 1.1, b = b0 + (k.off || 0) * 0.46, w = k.cur + at * speed, x = a * Math.cos(w), y = b * Math.sin(w), near = Math.sin(w);
+    k.e.style.transform = `translate(${x * Math.cos(TILT) - y * Math.sin(TILT)}px, ${x * Math.sin(TILT) + y * Math.cos(TILT)}px) scale(${k.size * k.grow * (0.91 + 0.17 * near)})`;
+    k.e.style.zIndex = near > 0 ? 12 : 2; k.e.style.opacity = (0.8 + 0.2 * near) * (dust ? 0.75 : 1);
+  }
+}
+function turn(now) {
+  for (const m of orbits) if (!m.root.isConnected) orbits.delete(m);
+  if (!orbits.size) { turning = false; return; }
+  if (now - shown > 30 && !calm.matches) { shown = now; for (const m of orbits) if (m.root.offsetParent) place(m, now / 1000); }
+  requestAnimationFrame(turn);
+}
+
+// Web pages served from this computer: one icon per port under the widget. After a few seconds they gather into a small stack; pointing at it spreads them.
+const dots = new Map(); let spread = 0;
+function drawWeb(list) {
+  const nav = $('web'), keep = new Set();
+  nav.hidden = !list.length;
+  for (const s of list) {
+    const k = `${s.port}/${s.kind}/${s.project}`; keep.add(k);
+    let b = dots.get(k);
+    if (!b) {
+      b = art(button(`site ${s.kind}`, '', () => widget.web(s.port)), Icons.character(s.kind, 27)); b.append(el('small', '', String(s.port)));
+      b.addEventListener('contextmenu', e => { e.preventDefault(); widget.webMenu(s.port); });
+      dots.set(k, b); nav.classList.remove('tight'); clearTimeout(spread); spread = setTimeout(() => nav.classList.add('tight'), 6000);
+    }
+    b.classList.toggle('busy', !!s.busy);
+    const tip = s.busy === 'restart' ? 'กำลัง restart' : s.busy ? 'กำลังปิด' : `${s.project ? s.project + '\n' : ''}คลิกเพื่อเปิด http://localhost:${s.port}\nคลิกขวาเพื่อ Restart หรือ Close`;
+    if (b.title !== tip) { b.title = tip; b.setAttribute('aria-label', tip); }
+  }
+  for (const [k, b] of dots) if (!keep.has(k)) { b.remove(); dots.delete(k); }
+  const want = list.map(s => dots.get(`${s.port}/${s.kind}/${s.project}`));
+  if (want.length !== nav.children.length || want.some((e, i) => nav.children[i] !== e)) nav.replaceChildren(...want);
+}
+
 function newCard(id) {
   const c = { root: el('article', 'card'), sig: {} }, top = el('div', 'top');
   c.title = el('h2'); c.pct = el('strong', 'pct'); c.orb = art(el('span', 'orb'), Icons.character('bot', 32));
@@ -54,8 +171,7 @@ function drawCard(c, j) {
   c.orb.hidden = !(j.group === 'ai' && j.st === 'run' && j.part === null);
   c.track.hidden = j.st === 'done' || (j.part === null && (j.st !== 'run' || j.group === 'ai'));
   c.track.classList.toggle('loop', j.part === null); c.bar.style.width = j.part === null ? '' : `${j.part * 100}%`;
-  c.team.hidden = !j.team.length;
-  if (changed(c, 'team', j.team)) c.team.replaceChildren(...j.team.map(m => { const p = el('span', `pill ${m.status}`); p.append(art(el('span', 'who'), Icons.helper(m, 18)), el('span', '', m.name)); p.title = m.name; return p; }));
+  drawTeam(c, j.team);
   c.files.hidden = !j.files.length;
   if (changed(c, 'files', j.files)) c.tiles.replaceChildren(...j.files.map((f, i) => {
     const b = button('file', `เปิด ${f.path}`, () => widget.open(j.id, i)), t = el('span', 'names');
@@ -76,20 +192,20 @@ function newMini(id, j) {
   m.go.innerHTML = '<span class="halo"></span><svg class="ring" viewBox="0 0 46 46" width="46" height="46"><circle cx="23" cy="23" r="21.25"/><circle class="arc" cx="23" cy="23" r="21.25"/></svg>';
   m.arc = m.go.querySelector('.arc'); m.arc.style.strokeDasharray = RING;
   m.who = art(el('span', 'who'), Icons.character(j.group === 'ai' ? 'bot' : j.group === 'gen' ? 'gen' : j.sort, 27));
-  m.git = el('span', 'badge'); m.crew = el('span', 'crew'); m.tag = el('span', 'tag'); m.ask = askButtons(id, false);
-  m.go.append(m.who, m.git, m.crew, m.tag); m.root.append(m.go, m.ask);
+  m.git = el('span', 'badge'); m.tag = el('span', 'tag'); m.ask = askButtons(id, false);
+  m.go.append(m.who, m.git, m.tag); m.root.append(m.go, m.ask);
   return m;
 }
 function drawMini(m, j) {
-  const spin = j.st === 'run' && j.part === null, n = j.team.filter(t => t.status === 'run' && t.kind !== 'mcp');
-  m.root.className = `bubble hit ${j.st} ${j.group}${spin ? ' spin' : ''}`;
+  const spin = j.st === 'run' && j.part === null, agents = j.team.filter(t => t.kind === 'agent');
+  drawOrbit(m, j.team);
+  m.root.className = `bubble hit ${j.st} ${j.group}${spin ? ' spin' : ''}${m.form ? ' big' : ''}`;
   m.arc.style.strokeDashoffset = RING * (1 - (spin ? 0.28 : j.st === 'run' ? Math.max(0.01, j.part) : 1));
-  const tag = j.ask ? '' : j.st === 'wait' ? 'รอตอบ' : j.st === 'done' ? 'เสร็จ' : j.st === 'fail' ? 'ไม่สำเร็จ' : j.part !== null ? `${Math.floor(j.part * 100 + 1e-6)}%` : '';
+  const tag = j.ask ? '' : j.st === 'wait' ? 'รอตอบ' : j.st === 'done' ? 'เสร็จ' : j.st === 'fail' ? 'ไม่สำเร็จ' : j.part !== null ? `${Math.floor(j.part * 100 + 1e-6)}%` : agents.length ? `${agents.filter(t => t.status !== 'run').length}/${agents.length}` : '';
   set(m.tag, tag); m.tag.hidden = !tag;
   m.git.hidden = !j.git; if (j.git && changed(m, 'git', j.git)) art(m.git, Icons.git(j.git.kind, 21));
-  m.crew.hidden = !n.length; if (changed(m, 'crew', n.map(x => x.id))) m.crew.replaceChildren(...n.slice(-3).map(x => art(el('span'), Icons.helper(x, 17))));
   if (changed(m, 'ask', j.ask)) { m.ask.hidden = !j.ask; for (const b of m.ask.children) b.title = `${b.getAttribute('aria-label')}: ${j.ask}`; }
-  const tip = [j.title, j.detail, j.git && `ปลายทาง: ${j.git.host}/${j.git.path}`, ...n.map(x => `• ${x.name}`)].filter(Boolean).join('\n');
+  const tip = [j.title, j.detail, j.git && `ปลายทาง: ${j.git.host}/${j.git.path}`, ...j.team.map(x => `${x.status === 'run' || x.kind === 'mcp' ? '•' : '✓'} ${x.name}`)].filter(Boolean).join('\n');
   m.go.title = tip; m.go.setAttribute('aria-label', `${j.label} ${j.title}`);
 }
 
@@ -111,6 +227,8 @@ function draw(s) {
   document.body.className = `${s.mood} ${s.fold ? 'fold' : ''} ${s.fold && s.bare ? 'bare' : ''} ${s.platform}`;
   set($('sum'), s.sum); $('sum').title = s.sum;
   drawNews(s.news);
+  drawWeb(s.web);
+  for (const k of ['quota', 'sys']) $(k).setAttribute('aria-pressed', s.open.includes(k));
   const ids = new Set(s.jobs.map(j => j.id)), want = [], row = [];
   for (const [id, c] of cards) if (!ids.has(id)) { c.root.remove(); cards.delete(id); }
   for (const g of Object.keys(GROUPS)) {
@@ -132,11 +250,14 @@ function draw(s) {
   for (const [id, m] of minis) if (!row.includes(m.root)) { m.root.remove(); minis.delete(id); gone.delete(id); }
   if (!row.length && s.fold) { if (!heads.idle) { heads.idle = el('div', 'bubble hit idle'); const b = button('planet', 'ผู้ช่วย AI ว่างอยู่', () => widget.fold()); b.append(art(el('span', 'who'), Icons.character('bot', 34))); heads.idle.append(b); } row.push(heads.idle); }
   if (row.length !== $('mini').children.length || row.some((e, i) => $('mini').children[i] !== e)) $('mini').replaceChildren(...row);
-  requestAnimationFrame(() => widget.size($('box').getBoundingClientRect().height));
+  widget.size($('box').getBoundingClientRect().height + ($('web').hidden ? 0 : $('web').getBoundingClientRect().height));
 }
 
 art($('bot'), Icons.character('bot', 27));
 $('fold').addEventListener('click', () => widget.fold());
+art($('shell'), Icons.character('ps', 21)); art($('quota'), Icons.character('quota', 21)); art($('sys'), Icons.character('pc', 21));
+$('shell').addEventListener('click', () => widget.shell());
+for (const k of ['quota', 'sys']) $(k).addEventListener('click', () => widget.side(k));
 $('hide').addEventListener('click', () => widget.hide());
 $('head').addEventListener('pointerdown', e => { if (e.button === 0 && !e.target.closest('button')) { $('head').setPointerCapture(e.pointerId); widget.drag(true); } });
 for (const k of ['pointerup', 'pointercancel']) $('head').addEventListener(k, () => widget.drag(false));
