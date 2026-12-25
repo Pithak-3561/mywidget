@@ -1,0 +1,71 @@
+# mywidget
+
+หน้าต่างเล็กบนเดสก์ท็อปที่บอกว่า Claude Code กำลังทำอะไร เสร็จหรือยัง และกำลังรอคำตอบจากคุณไหม ใช้ได้บน Windows และ macOS
+
+- **การ์ดงาน:** ขั้นตอนที่ทำอยู่ เวลาที่ใช้ ผู้ช่วยและคำสั่งที่รันอยู่เบื้องหลัง
+- **รอคุณตอบ:** คำถามท้ายคำตอบ กล่องคำถาม แผนที่รออนุมัติ และการขออนุญาต
+- **ตอบใช่/ไม่ใช่ได้จาก widget:** คำถามแบบ "ให้ผม push เลยไหมครับ?" มีปุ่ม "ทำเลย" กับ "ยังไม่ต้อง"
+- **ไฟล์ผลงาน:** มีปุ่มเปิดของแต่ละไฟล์
+- **ปลายทางของ push:** ไอคอนและที่อยู่ของ GitHub, GitLab, Bitbucket หรือเซิร์ฟเวอร์ของคุณเอง
+- **ย่อได้:** เหลือแค่ไอคอนลอย ชี้เมาส์แล้วหน้าต่างกลับมา
+
+## ติดตั้ง
+
+ต้องมี [Node.js](https://nodejs.org) 22.12 ขึ้นไป และ Claude Code
+
+```
+npm install -g github:Pithak-3561/mywidget
+mywidget install
+```
+
+ถ้าเครื่องไม่มี git ใช้บรรทัดนี้แทนบรรทัดแรก:
+
+```
+npm install -g https://github.com/Pithak-3561/mywidget/archive/refs/heads/main.tar.gz
+```
+
+`mywidget install` จะโหลดตัวหน้าต่าง (Electron) ในครั้งแรก ใส่ hook ใน `~/.claude/settings.json` โดยสำรองไฟล์เดิมไว้เป็น `settings.json.bak-mywidget` แล้วเปิด widget จากนั้นเปิด Claude Code ใหม่ widget จะเปิดเองทุกครั้งที่เริ่ม session
+
+## คำสั่ง
+
+| คำสั่ง | ทำอะไร |
+|---|---|
+| `mywidget start` / `stop` | เปิด / ปิด widget |
+| `mywidget status` | ดูว่าติดตั้งครบไหม |
+| `mywidget update` | โหลดรุ่นล่าสุด |
+| `mywidget run npm run build` | รันคำสั่งและแสดงใน widget ครั้งถัดไปมี % จากเวลาครั้งก่อน |
+| `mywidget set render --title "เรนเดอร์" --done 30 --total 100` | ส่งความคืบหน้าของงานเอง |
+| `mywidget set render --status done --file out.mp4` | จบงาน พร้อมปุ่มเปิดไฟล์ |
+| `mywidget remove render` | เอางานออก |
+| `mywidget uninstall` | เอา hook ออกและปิด widget (`--purge` ลบข้อมูลด้วย) |
+
+เคยใช้ widget รุ่น Python บน Windows: `mywidget install --replace-old` จะเอา hook ของรุ่นนั้นออกให้
+
+## ปุ่มตอบใช้กับ terminal ไหนได้
+
+คำตอบจะถูกพิมพ์เข้า terminal ของ session ที่ถาม ถ้ามีข้อความพิมพ์ค้างอยู่ คำตอบจะต่อท้ายข้อความนั้น
+
+- **Windows:** Windows Terminal, หน้าต่าง console และ terminal ใน VS Code
+- **macOS:** Terminal, iTerm2 และ tmux ครั้งแรก macOS จะถามว่าให้ควบคุม terminal ได้ไหม ต้องกดอนุญาต
+- **ที่อื่น** เช่น terminal ใน VS Code บน Mac: ยังส่งไม่ได้ widget จะบอกให้ตอบใน Claude
+
+## git server ของคุณเอง
+
+เพิ่มใน `~/.mywidget/config.json` โดย `kind` เป็น `github`, `gitlab`, `gitlab-own`, `bitbucket` หรือ `git`:
+
+```json
+{ "gitHosts": { "git.example.com": { "kind": "gitlab-own", "name": "ชื่อที่อยากให้แสดง" } } }
+```
+
+## ข้อมูลอยู่ที่ไหน
+
+ทุกอย่างอยู่ใน `~/.mywidget` บนเครื่องของคุณ widget ไม่ส่งข้อมูลออกไปไหน
+
+## พัฒนาต่อ
+
+```
+npm ci
+npm test
+node test/shots.js     # ถ่ายภาพหน้าต่างด้วยข้อมูลตัวอย่าง ลงใน shots/
+npm start
+```

@@ -1,0 +1,25 @@
+{
+  "name": "mywidget",
+  "version": "0.1.0",
+  "description": "Desktop widget that shows what Claude Code is doing, on Windows and macOS",
+  "repository": "github:Pithak-3561/mywidget",
+  "bin": {
+    "mywidget": "bin/mywidget.js"
+  },
+  "main": "app/main.js",
+  "files": [
+    "bin",
+    "src",
+    "app"
+  ],
+  "scripts": {
+    "start": "node bin/mywidget.js start",
+    "test": "node --test test/*.test.js"
+  },
+  "engines": {
+    "node": ">=22.12"
+  },
+  "dependencies": {
+    "electron": "^45.8.2"
+  }
+}

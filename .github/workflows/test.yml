@@ -1,0 +1,48 @@
+name: test
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - if: runner.os == 'macOS'
+        run: which tmux || brew install tmux
+      - run: npm ci
+      - run: npm test
+      - name: Install the way a user does, then check the window opens
+        shell: bash
+        run: |
+          export CLAUDE_CONFIG_DIR="$RUNNER_TEMP/claude" MYWIDGET_HOME="$RUNNER_TEMP/home"
+          npm install -g "$(npm pack --silent)"
+          mywidget install
+          mywidget status
+          sleep 8
+          test ! -e "$MYWIDGET_HOME/widget-error.log"
+          test -e "$MYWIDGET_HOME/config.json"
+          mywidget uninstall --purge
+      - run: node test/shots.js
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shots-${{ matrix.os }}
+          path: shots/
+      # Terminal asks for permission the first time, which a build machine may refuse
+      - name: Type into Terminal.app
+        if: runner.os == 'macOS'
+        continue-on-error: true
+        run: node --test --test-name-pattern=Terminal test/answer.test.js
+        env:
+          MYWIDGET_TEST_TERMINAL: 1
