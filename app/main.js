@@ -9,14 +9,14 @@ const { Commands } = require('../src/programs');
 const { Web } = require('../src/web');
 
 // the windows beside the widget, in the order they stand
-const SIDES = ['quota', 'sys'], sides = {}, STEP = 380;
+const SIDES = ['quota', 'sys', 'set'], sides = {}, STEP = 380;
 
 const flag = n => process.argv.includes('--' + n);
 const value = n => { const i = process.argv.indexOf('--' + n); return i < 0 ? '' : process.argv[i + 1]; };
 const shot = value('shot'); // draws the window into a picture and leaves; used by the tests
 const WIDTH = 404, mac = process.platform === 'darwin';
 let win, tray, quitting = false, inside = false, dragging = null, away = 0, last = '';
-let web = null, commands = null, probe = null, sample = null;
+let web = null, commands = null, probe = null, ticking = null, sample = null;
 let news = shot && value('update') ? { version: value('update'), st: 'new' } : null; // a newer version: new, busy or fail
 
 if (shot) app.setPath('userData', path.join(app.getPath('temp'), 'mywidget-shot-' + process.pid));
@@ -46,7 +46,7 @@ function create() {
     ...place(), width: WIDTH, height: 200, show: false, frame: false, transparent: true, resizable: false, maximizable: false, minimizable: false, fullscreenable: false, hasShadow: false, skipTaskbar: true, alwaysOnTop: true, title: 'AI Task Widget', icon: path.join(__dirname, 'icon.png'),
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, nodeIntegration: false, backgroundThrottling: false },
   });
-  win.setAlwaysOnTop(true, 'floating');
+  float(win);
   if (mac) win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
   win.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   win.webContents.on('will-navigate', e => e.preventDefault());
@@ -64,7 +64,7 @@ function create() {
     programs();
     for (const k of SIDES) if (S.config()[k]) side(k, true);
     look();
-    setInterval(look, 3600e3);
+    setInterval(() => look(), 3600e3);
   });
   if (!shot) makeTray();
 }
@@ -80,11 +80,12 @@ function watch() {
 
 // long commands and dev servers started in any terminal
 function programs() {
+  probe?.(); clearInterval(ticking); probe = web = commands = null;
   if (S.config().watch === false) return;
   commands = new Commands();
-  web = new Web(() => push());
-  probe = require('../src/probe').watch(s => { web.update(s); guard(() => commands.update(s)); web.look().then(push); });
-  setInterval(() => guard(() => { commands.update({ procs: web.state.procs, over: new Map() }); web.look().then(push); }), 2000);
+  const w = web = new Web(() => push());
+  probe = require('../src/probe').watch(s => { if (web !== w) return; web.update(s); guard(() => commands.update(s)); web.look().then(push); });
+  ticking = setInterval(() => guard(() => { commands.update({ procs: web.state.procs, over: new Map() }); web.look().then(push); }), 2000);
 }
 function guard(f) { try { f(); } catch (e) { fs.writeFileSync(path.join(S.home(), 'widget-error.log'), String(e.stack)); } }
 
@@ -93,7 +94,7 @@ function side(k, on) {
   sides[k]?.end?.();
   if (!on) { sides[k]?.win.destroy(); delete sides[k]; row(); push(); return; }
   if (sides[k]) return;
-  const w = new BrowserWindow({ width: WIDTH, height: 200, show: false, frame: false, transparent: true, resizable: false, maximizable: false, minimizable: false, fullscreenable: false, hasShadow: false, skipTaskbar: true, alwaysOnTop: true, title: k === 'sys' ? 'Machine Widget' : 'Quota Widget', webPreferences: { preload: path.join(__dirname, 'preload.js'), sandbox: true, contextIsolation: true } });
+  const w = new BrowserWindow({ width: WIDTH, height: 200, show: false, frame: false, transparent: true, resizable: false, maximizable: false, minimizable: false, fullscreenable: false, hasShadow: false, skipTaskbar: true, alwaysOnTop: true, title: { sys: 'Machine Widget', quota: 'Quota Widget', set: 'Settings Widget' }[k], webPreferences: { preload: path.join(__dirname, 'preload.js'), sandbox: true, contextIsolation: true } });
   const s = sides[k] = { win: w, tell: d => { if (!w.isDestroyed()) w.webContents.send('state', d); } };
   w.on('close', e => { if (!quitting) { e.preventDefault(); side(k, false); } });
   w.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
@@ -102,9 +103,9 @@ function side(k, on) {
   w.webContents.once('did-finish-load', () => {
     if (sides[k] !== s) return;
     row();
-    if (!shot && win.isVisible()) { w.showInactive(); w.setAlwaysOnTop(true, 'floating'); }
+    if (!shot && win.isVisible()) { w.showInactive(); float(w); }
     if (shot) return;
-    if (k === 'sys') s.end = require('../src/machine').watch(s.tell);
+    if (k === 'set') { settings(); addons(); } else if (k === 'sys') s.end = require('../src/machine').watch(s.tell);
     else { quota(); const t = setInterval(quota, 300e3); s.end = () => clearInterval(t); }
   });
   push();
@@ -127,15 +128,50 @@ async function quota() {
   tell({ busy: false });
 }
 
+// the settings window: switches kept in config.json, and what is added to Claude Code
+const float = w => w.setAlwaysOnTop(S.config().top !== false, 'floating');
+const SWITCHES = { fold: false, tuck: true, top: true, watch: true, checkUpdate: true };
+function settings(more) {
+  const c = S.config();
+  sides.set?.tell({ version: U.current, on: Object.fromEntries(Object.entries(SWITCHES).map(([k, d]) => [k, typeof c[k] === 'boolean' ? c[k] : d])), ...more });
+}
+function change(k, on) {
+  S.saveConfig({ [k]: on });
+  if (k === 'top') for (const w of [win, ...Object.values(sides).map(s => s.win)]) float(w);
+  if (k === 'watch') programs();
+  if (k === 'checkUpdate') { if (on) look(); else if (news?.st !== 'busy') news = null; }
+  push(); settings();
+}
+let checking = false, removing = false;
+async function addons() {
+  const A = require('../src/addons');
+  sides.set?.tell({ list: await A.list() });
+  if (checking) return;
+  checking = true;
+  sides.set?.tell({ checking });
+  const found = await A.check().finally(() => { checking = false; });
+  sides.set?.tell({ checking, found });
+}
+async function takeOut(id) {
+  if (removing) return;
+  removing = true;
+  const A = require('../src/addons');
+  let ok = false;
+  try { ok = await A.remove(id, f => shell.trashItem(f)); } catch { /* reported below */ }
+  removing = false;
+  sides.set?.tell({ list: await A.list(), gone: { id, ok } });
+}
+
 // net.fetch follows the proxy settings of the computer
-async function look() {
-  if (news?.st === 'busy' || S.config().checkUpdate === false) return;
+async function look(asked) {
+  if (news?.st === 'busy' || (!asked && S.config().checkUpdate === false)) return;
   try {
     const version = await U.check((url, o) => net.fetch(url, o));
     if (news?.st === 'busy') return;
     news = version ? { version, st: U.failed() ? 'fail' : 'new' } : null;
     push();
-  } catch { /* offline: it looks again in an hour */ }
+    return news ? 'new' : 'latest';
+  } catch { return 'fail'; /* offline: it looks again in an hour */ }
 }
 function update() {
   if (!news || news.st === 'busy') return;
@@ -149,7 +185,7 @@ function update() {
 function push(force) {
   let v;
   try { v = view(); } catch (e) { fs.writeFileSync(path.join(S.home(), 'widget-error.log'), String(e.stack)); return; }
-  const state = { ...v, news, web: sample?.web || web?.list() || [], open: SIDES.filter(k => sides[k]), fold: flag('fold') || (!shot && !!S.config().fold), bare: flag('bare') || (!shot && !inside), platform: process.platform };
+  const state = { ...v, news, web: sample?.web || web?.list() || [], open: SIDES.filter(k => sides[k]), tuck: S.config().tuck !== false, fold: flag('fold') || (!shot && !!S.config().fold), bare: flag('bare') || (!shot && !inside), platform: process.platform };
   const text = JSON.stringify(state);
   if (text === last && force !== true) return;
   last = text;
@@ -174,17 +210,20 @@ function pointer() {
 let hit = false;
 
 function show(on) {
-  if (on) { win.showInactive(); win.setAlwaysOnTop(true, 'floating'); } else win.hide();
+  if (on) { win.showInactive(); float(win); } else win.hide();
   for (const s of Object.values(sides)) if (on) s.win.showInactive(); else s.win.hide();
   S.saveConfig({ hide: !on });
 }
+
+function corner() { S.saveConfig({ x: null, y: null }); win.setPosition(place().x, place().y); row(); show(true); }
 
 function makeTray() {
   const img = nativeImage.createFromPath(path.join(__dirname, 'icon.png')).resize({ width: mac ? 18 : 32, height: mac ? 18 : 32 });
   tray = new Tray(img);
   const menu = Menu.buildFromTemplate([
     { label: 'แสดงหรือซ่อน widget', click: () => show(!win.isVisible()) },
-    { label: 'ย้ายกลับมุมขวาบน', click: () => { S.saveConfig({ x: null, y: null }); win.setPosition(place().x, place().y); row(); show(true); } },
+    { label: 'ย้ายกลับมุมขวาบน', click: corner },
+    { label: 'ตั้งค่า', click: () => { show(true); side('set', true); } },
     { type: 'separator' },
     { label: 'ปิดโปรแกรม', click: () => { quitting = true; app.quit(); } },
   ]);
@@ -198,6 +237,13 @@ const owner = e => (from(e) ? win : Object.values(sides).find(s => s.win.webCont
 ipcMain.on('size', (e, h) => { const w = owner(e); if (w && h > 20 && h < 2000) { const b = w.getBounds(); if (Math.abs(b.height - h) >= 1) w.setBounds({ ...b, width: WIDTH, height: Math.ceil(h) }); } });
 ipcMain.on('side', (e, k) => { if (from(e) && SIDES.includes(k)) side(k, !sides[k]); });
 ipcMain.on('close-side', e => { const k = SIDES.find(x => sides[x]?.win.webContents === e.sender); if (k) side(k, false); });
+const fromSet = e => !!sides.set && e.sender === sides.set.win.webContents;
+ipcMain.on('switch', (e, k, on) => { if (fromSet(e) && Object.hasOwn(SWITCHES, k)) change(k, !!on); });
+ipcMain.on('addons', e => { if (fromSet(e)) addons(); });
+ipcMain.on('take-out', (e, id) => { if (fromSet(e)) takeOut(String(id)); });
+ipcMain.on('manage', (e, k) => { const W = require('../src/addons').WEB; if (fromSet(e) && Object.hasOwn(W, k)) shell.openExternal(W[k]); });
+ipcMain.on('corner', e => { if (fromSet(e)) corner(); });
+ipcMain.on('look', e => { if (fromSet(e)) look(true).then(look => settings({ look })); });
 ipcMain.on('again', e => { if (owner(e)) quota(); });
 ipcMain.on('tasks', e => { if (owner(e)) shell.openPath(mac ? '/System/Applications/Utilities/Activity Monitor.app' : path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'Taskmgr.exe')); });
 ipcMain.on('shell', e => { if (from(e)) guard(() => require('../src/shell').open()); });
@@ -219,7 +265,7 @@ ipcMain.on('drag', (e, on) => {
   if (!w) return;
   if (on) { const p = screen.getCursorScreenPoint(), b = w.getBounds(); dragging = { win: w, x: p.x - b.x, y: p.y - b.y }; } else if (dragging) { dragging = null; if (w === win) { const [x, y] = win.getPosition(); S.saveConfig({ x, y }); row(); } }
 });
-ipcMain.on('fold', e => { if (from(e)) { S.saveConfig({ fold: !S.config().fold }); push(); } });
+ipcMain.on('fold', e => { if (from(e)) { S.saveConfig({ fold: !S.config().fold }); push(); settings(); } });
 ipcMain.on('update', e => { if (from(e) && !shot) update(); });
 ipcMain.on('hide', e => { if (from(e)) show(false); });
 // the window names a job and a position; the path itself is always read again from the job file
@@ -232,7 +278,7 @@ ipcMain.on('answer', (e, id, say) => { if (from(e) && !shot) require('../src/ans
 
 function sidePicture(k) {
   win = new BrowserWindow({ width: WIDTH, height: 200, show: false, frame: false, transparent: true, webPreferences: { preload: path.join(__dirname, 'preload.js'), sandbox: true, contextIsolation: true } });
-  win.loadFile(path.join(__dirname, 'side.html'), { hash: k });
+  win.loadFile(path.join(__dirname, 'side.html'), { hash: k === 'mcp' ? 'set' : k });
   win.webContents.once('did-finish-load', () => { for (const d of S.readJson(path.join(S.home(), 'sample.json'))[k]) win.webContents.send('state', d); picture(); });
 }
 async function picture() {

@@ -145,6 +145,16 @@ function drawWeb(list) {
   if (want.length !== nav.children.length || want.some((e, i) => nav.children[i] !== e)) nav.replaceChildren(...want);
 }
 
+// While only icons float, those of the web pages hide behind the last job icon. An icon with rings or answer buttons keeps them just below it.
+function tuck(s, last) {
+  const nav = $('web'), on = s.fold && s.bare && s.tuck && !nav.hidden && !!last;
+  document.body.classList.toggle('tuck', on);
+  if (!on) { nav.style.transform = ''; return; }
+  const p = last.getBoundingClientRect(), top = $('box').getBoundingClientRect().bottom + parseFloat(getComputedStyle(nav).marginTop) + 4; // where the first icon stands when not moved
+  const free = last.classList.contains('big') || last.querySelector('.ask:not([hidden])');
+  nav.style.transform = free ? `translateY(${p.bottom - top}px)` : `translate(-9px, ${p.top + 13 - top}px)`;
+}
+
 function newCard(id) {
   const c = { root: el('article', 'card'), sig: {} }, top = el('div', 'top');
   c.title = el('h2'); c.pct = el('strong', 'pct'); c.orb = art(el('span', 'orb'), Icons.character('bot', 32));
@@ -228,7 +238,7 @@ function draw(s) {
   set($('sum'), s.sum); $('sum').title = s.sum;
   drawNews(s.news);
   drawWeb(s.web);
-  for (const k of ['quota', 'sys']) $(k).setAttribute('aria-pressed', s.open.includes(k));
+  for (const k of ['quota', 'sys', 'set']) $(k).setAttribute('aria-pressed', s.open.includes(k));
   const ids = new Set(s.jobs.map(j => j.id)), want = [], row = [];
   for (const [id, c] of cards) if (!ids.has(id)) { c.root.remove(); cards.delete(id); }
   for (const g of Object.keys(GROUPS)) {
@@ -256,14 +266,15 @@ function draw(s) {
   for (const [id, m] of minis) if (!row.includes(m.root)) { m.root.remove(); minis.delete(id); gone.delete(id); }
   if (!row.length && s.fold) { if (!heads.idle) { heads.idle = el('div', 'bubble hit idle'); const b = button('planet', 'ผู้ช่วย AI ว่างอยู่', () => widget.fold()); b.append(art(el('span', 'who'), Icons.character('bot', 34))); heads.idle.append(b); } row.push(heads.idle); }
   if (row.length !== $('mini').children.length || row.some((e, i) => $('mini').children[i] !== e)) $('mini').replaceChildren(...row);
+  tuck(s, row.at(-1));
   widget.size($('box').getBoundingClientRect().height + ($('web').hidden ? 0 : $('web').getBoundingClientRect().height));
 }
 
 art($('bot'), Icons.character('bot', 27));
 $('fold').addEventListener('click', () => widget.fold());
-art($('shell'), Icons.character('ps', 21)); art($('quota'), Icons.character('quota', 21)); art($('sys'), Icons.character('pc', 21));
+art($('shell'), Icons.character('ps', 21)); art($('quota'), Icons.character('quota', 21)); art($('sys'), Icons.character('pc', 21)); art($('set'), Icons.character('gear', 21));
 $('shell').addEventListener('click', () => widget.shell());
-for (const k of ['quota', 'sys']) $(k).addEventListener('click', () => widget.side(k));
+for (const k of ['quota', 'sys', 'set']) $(k).addEventListener('click', () => widget.side(k));
 $('hide').addEventListener('click', () => widget.hide());
 $('head').addEventListener('pointerdown', e => { if (e.button === 0 && !e.target.closest('button')) { $('head').setPointerCapture(e.pointerId); widget.drag(true); } });
 for (const k of ['pointerup', 'pointercancel']) $('head').addEventListener(k, () => widget.drag(false));

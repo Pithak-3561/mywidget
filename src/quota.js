@@ -51,4 +51,4 @@ async function askMagnific() {
   const out = await read(claude(), ['-p', 'balance', '--model', 'haiku', '--tools', '', '--mcp-config', JSON.stringify(mcp), '--settings', JSON.stringify(hooks), '--output-format', 'stream-json', '--verbose', '--include-hook-events', ...QUIET], { timeout: 60000, cwd: os.tmpdir(), env: { ANTHROPIC_BASE_URL: 'http://127.0.0.1:9', CLAUDE_CODE_MAX_RETRIES: '0' }, any: true });
   return credit(out);
 }
-module.exports = { reset, usage, credit, askClaude, askMagnific, hasMagnific };
+module.exports = { claude, reset, usage, credit, askClaude, askMagnific, hasMagnific };
