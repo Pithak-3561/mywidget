@@ -7,7 +7,8 @@ const path = require('path');
 const S = require('./store');
 
 const REPO = 'Pithak-3561/mywidget';
-const VERSION_URL = `https://raw.githubusercontent.com/${REPO}/main/package.json`;
+const CHANNEL = 'stable'; // GitHub moves this branch to a commit of main once its tests have passed
+const VERSION_URL = `https://raw.githubusercontent.com/${REPO}/${CHANNEL}/package.json`;
 const current = require('../package.json').version;
 const resultFile = () => path.join(S.home(), 'update.json'); // there only while the last try has failed
 const logFile = () => path.join(S.home(), 'update.log');
@@ -20,13 +21,18 @@ function newer(a, b) {
   return i >= 0 && x[i] > y[i];
 }
 
-// the newer version, or '' when there is none
-async function check(fetch, have = current) {
+async function released(fetch) {
   const r = await fetch(VERSION_URL, { cache: 'no-store', signal: AbortSignal.timeout(15000) });
   if (!r.ok) throw new Error(`GitHub ${r.status}`);
-  const { version } = await r.json();
+  return (await r.json()).version;
+}
+// the newer version, or '' when there is none
+async function check(fetch, have = current) {
+  const version = await released(fetch);
   return newer(version, have) ? version : '';
 }
+// a copy that is ahead of the released one, such as a trial build, is not put back
+const ahead = (fetch, have = current) => released(fetch).then(v => newer(have, v), () => false);
 
 const failed = () => !!S.readJson(resultFile()).failed;
 
@@ -44,11 +50,12 @@ function begin() {
 
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function run({ hidden } = {}) {
+  if (await ahead(fetch)) return null;
   const { open } = require('./launch'), win = process.platform === 'win32';
   const env = { ...process.env, PATH: path.dirname(process.execPath) + path.delimiter + (process.env.PATH || '') };
   const opts = { stdio: 'inherit', env, windowsHide: !!hidden, cwd: os.homedir() };
   const git = spawnSync('git', ['--version'], { ...opts, stdio: 'ignore' }).status === 0;
-  const from = git ? `github:${REPO}` : `https://github.com/${REPO}/archive/refs/heads/main.tar.gz`;
+  const from = git ? `github:${REPO}#${CHANNEL}` : `https://github.com/${REPO}/archive/refs/heads/${CHANNEL}.tar.gz`;
   open({ quit: true }); // Windows cannot replace a program that is running
   let code = 1;
   for (let i = 0; i < 3 && code !== 0; i++) {
@@ -61,4 +68,4 @@ async function run({ hidden } = {}) {
   return code || again;
 }
 
-module.exports = { check, newer, current, failed, begin, run, logFile };
+module.exports = { VERSION_URL, check, ahead, newer, current, failed, begin, run, logFile };

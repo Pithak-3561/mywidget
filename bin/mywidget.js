@@ -12,7 +12,7 @@ const HELP = `mywidget: หน้าต่างเล็กที่แสด�
   mywidget uninstall          เอา hook ออกและปิด widget (--purge  ลบข้อมูลงานและค่าที่ตั้งไว้ด้วย)
   mywidget start | stop       เปิด | ปิด widget
   mywidget status             ดูว่าติดตั้งครบไหม
-  mywidget update             โหลดรุ่นล่าสุดจาก GitHub
+  mywidget update             โหลดรุ่นล่าสุดที่ผ่านเทสต์แล้วจาก GitHub
   mywidget run <คำสั่ง>         รันคำสั่งและแสดงใน widget เช่น mywidget run npm run build
   mywidget set <id> --title "..." [--detail "..."] [--done 30 --total 100] [--eta วินาที]
                     [--status run|wait|done|fail] [--file ผลงาน.mp4] [--kind gen|ai]
@@ -36,7 +36,7 @@ function options(args) {
 async function main([cmd, ...args]) {
   switch (cmd) {
     case 'install': {
-      if (/[\\/]_npx[\\/]/.test(__dirname)) throw new Error('ติดตั้งให้อยู่ถาวรก่อน: npm install -g github:Pithak-3561/mywidget แล้วค่อยรัน mywidget install');
+      if (/[\\/]_npx[\\/]/.test(__dirname)) throw new Error('ติดตั้งให้อยู่ถาวรก่อน: npm install -g github:Pithak-3561/mywidget#stable แล้วค่อยรัน mywidget install');
       require('electron'); // downloads the window engine the first time
       const backup = settings.install({ replaceOld: args.includes('--replace-old') });
       console.log(`ใส่ hook ใน ${settings.file()} แล้ว${backup ? `\nสำรองไฟล์เดิมไว้ที่ ${backup}` : ''}`);
@@ -61,8 +61,8 @@ async function main([cmd, ...args]) {
     }
     case 'update': {
       const code = await require('../src/update').run({ hidden: args.includes('--hidden') });
-      console.log(code ? 'อัปเดตไม่สำเร็จ' : 'อัปเดตแล้ว');
-      return code;
+      console.log(code === null ? 'รุ่นที่ใช้อยู่ใหม่กว่ารุ่นที่ปล่อยแล้ว จึงไม่อัปเดต' : code ? 'อัปเดตไม่สำเร็จ' : 'อัปเดตแล้ว');
+      return code || 0;
     }
     case 'run': if (!args.length) break; return require('../src/run').run(args);
     case 'set': if (!args[0] || args[0].startsWith('--')) break; S.save(args[0], options(args.slice(1))); return 0;

@@ -23,14 +23,14 @@
 ต้องมี [Node.js](https://nodejs.org) 22.12 ขึ้นไป และ Claude Code
 
 ```
-npm install -g github:Pithak-3561/mywidget
+npm install -g github:Pithak-3561/mywidget#stable
 mywidget install
 ```
 
 ถ้าเครื่องไม่มี git ใช้บรรทัดนี้แทนบรรทัดแรก:
 
 ```
-npm install -g https://github.com/Pithak-3561/mywidget/archive/refs/heads/main.tar.gz
+npm install -g https://github.com/Pithak-3561/mywidget/archive/refs/heads/stable.tar.gz
 ```
 
 `mywidget install` จะโหลดตัวหน้าต่าง (Electron) ในครั้งแรก ใส่ hook ใน `~/.claude/settings.json` โดยสำรองไฟล์เดิมไว้เป็น `settings.json.bak-mywidget` แล้วเปิด widget จากนั้นเปิด Claude Code ใหม่ widget จะเปิดเองทุกครั้งที่เริ่ม session
@@ -41,7 +41,7 @@ npm install -g https://github.com/Pithak-3561/mywidget/archive/refs/heads/main.t
 |---|---|
 | `mywidget start` / `stop` | เปิด / ปิด widget |
 | `mywidget status` | ดูว่าติดตั้งครบไหม |
-| `mywidget update` | โหลดรุ่นล่าสุด |
+| `mywidget update` | โหลดรุ่นล่าสุดที่ผ่านเทสต์แล้ว |
 | `mywidget run npm run build` | รันคำสั่งและแสดงใน widget ครั้งถัดไปมี % จากเวลาครั้งก่อน |
 | `mywidget set render --title "เรนเดอร์" --done 30 --total 100` | ส่งความคืบหน้าของงานเอง |
 | `mywidget set render --status done --file out.mp4` | จบงาน พร้อมปุ่มเปิดไฟล์ |
@@ -76,11 +76,11 @@ widget อ่านรายชื่อโปรแกรมที่รัน�
 
 ## อัปเดต
 
-widget อ่านเลขรุ่นจาก `package.json` บน GitHub ตอนเปิดและทุก 1 ชั่วโมง ถ้ามีรุ่นใหม่จะมีปุ่ม "มีรุ่นใหม่" กดแล้ว widget จะปิด อัปเดต และเปิดใหม่เอง ถ้าไม่สำเร็จ ดูสาเหตุได้ที่ `~/.mywidget/update.log`
+widget อ่านเลขรุ่นจาก `package.json` ใน branch `stable` บน GitHub ตอนเปิดและทุก 1 ชั่วโมง ถ้ามีรุ่นใหม่จะมีปุ่ม "มีรุ่นใหม่" กดแล้ว widget จะปิด อัปเดต และเปิดใหม่เอง ถ้าไม่สำเร็จ ดูสาเหตุได้ที่ `~/.mywidget/update.log`
 
 ปิดการตรวจได้โดยใส่ `"checkUpdate": false` ใน `~/.mywidget/config.json`
 
-**ออกรุ่นใหม่:** รัน `npm version minor` (หรือ `patch`) แล้ว push ขึ้น `main` ถ้าไม่เปลี่ยนเลขรุ่น widget จะไม่แจ้ง
+**ออกรุ่นใหม่:** รัน `npm version minor` (หรือ `patch`) แล้ว push ขึ้น `main` เมื่อเทสต์บน Windows ผ่าน GitHub จะเลื่อน `stable` มาที่ commit นั้นเอง ถ้าไม่ผ่าน ผู้ใช้จะไม่ได้รับรุ่นนั้น (ผล Mac ยังไม่นำมาตัดสิน) ถ้าไม่เปลี่ยนเลขรุ่น widget จะไม่แจ้ง
 
 ## พัฒนาต่อ
 

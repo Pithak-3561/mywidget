@@ -10,52 +10,35 @@ concurrency:
 permissions:
   contents: read
 jobs:
-  test:
+  windows:
+    uses: ./.github/workflows/check.yml
+    with:
+      os: windows-latest
+  mac:
     strategy:
       fail-fast: false
       matrix:
-        os: [macos-latest, macos-15, windows-latest]
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 15
+        os: [macos-latest, macos-15]
+    uses: ./.github/workflows/check.yml
+    with:
+      os: ${{ matrix.os }}
+  # Widgets update from `stable`. Only Windows decides for now; add `mac` to needs once it passes.
+  release:
+    needs: [windows]
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
         with:
-          node-version: 24
-      - if: runner.os == 'macOS'
-        run: which tmux || brew install tmux
-      - run: npm ci
-      - name: Run the tests
-        shell: bash
-        run: npm test 2>&1 | tee test.log
-      - name: Say which test failed
-        if: failure()
+          fetch-depth: 0
+      - name: Move stable to this commit
         shell: bash
         run: |
-          test -e test.log || exit 0
-          text=$(sed -n '/failing tests/,$p' test.log | head -60 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
-          echo "::error title=Failing tests::$text"
-      - name: Install the way a user does, then check the window opens
-        shell: bash
-        run: |
-          export CLAUDE_CONFIG_DIR="$RUNNER_TEMP/claude" MYWIDGET_HOME="$RUNNER_TEMP/home"
-          npm install -g "$(npm pack --silent)"
-          mywidget install
-          mywidget status
-          sleep 8
-          test ! -e "$MYWIDGET_HOME/widget-error.log"
-          test -e "$MYWIDGET_HOME/config.json"
-          mywidget uninstall --purge
-      - run: node test/shots.js
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: shots-${{ matrix.os }}
-          path: shots/
-      # Terminal asks for permission the first time, which a build machine may refuse
-      - name: Type into Terminal.app
-        if: runner.os == 'macOS'
-        continue-on-error: true
-        run: node --test --test-name-pattern=Terminal test/answer.test.js
-        env:
-          MYWIDGET_TEST_TERMINAL: 1
+          if git rev-parse -q --verify origin/stable && git merge-base --is-ancestor HEAD origin/stable; then
+            echo "stable is already here or further"
+            exit 0
+          fi
+          git push origin HEAD:refs/heads/stable
