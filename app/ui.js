@@ -145,14 +145,65 @@ function drawWeb(list) {
   if (want.length !== nav.children.length || want.some((e, i) => nav.children[i] !== e)) nav.replaceChildren(...want);
 }
 
-// While only icons float, those of the web pages hide behind the last job icon. An icon with rings or answer buttons keeps them just below it.
+// Icons glide from where they are to their new places, also when they are still on their way.
+const floating = () => new Map([...$('mini').children, ...$('web').children].map(b => [b, b.getBoundingClientRect()]).filter(x => x[1].width));
+const SOFT = 'cubic-bezier(.22, 1, .36, 1)', SPRING = 'cubic-bezier(.34, 1.4, .64, 1)';
+// A new icon: its disc settles in, a thin light leaves it, the character floats up into it, and the small signs follow. Several at once come one after another.
+function born(b, wait) {
+  const run = (e, frames, duration, delay, easing = SOFT) => e.animate(frames, { duration, delay: wait + delay, easing, fill: 'backwards' });
+  const all = q => b.querySelectorAll(q), site = b.classList.contains('site');
+  run(b, [{ opacity: 0 }, { opacity: 1 }], 220, 0, 'ease-out');
+  const spot = b.style.transform; // growing on the spot: a separate `scale` would also shrink the way a tucked icon has moved
+  run(b, [{ transform: `${spot} scale(.72)` }, { transform: spot || 'none' }], 520, 0);
+  const light = el('span', 'light'); (b.querySelector('.planet') || b).append(light);
+  run(light, [{ scale: 0.9, opacity: 0 }, { opacity: 0.55, offset: 0.25 }, { scale: 1.42, opacity: 0 }], 760, 90);
+  setTimeout(() => light.remove(), wait + 900);
+  for (const e of site ? all(':scope > svg') : all('.who')) { run(e, [{ translate: '0 9px', scale: 0.55 }, { translate: '0 0', scale: 1 }], 480, 110, SPRING); run(e, [{ opacity: 0 }, { opacity: 1 }], 180, 110, 'ease-out'); }
+  for (const e of all(`.badge, .tag, .ask, .rings, .moon${document.body.classList.contains('tuck') ? '' : ', small'}`)) run(e, [{ opacity: 0 }, { opacity: getComputedStyle(e).opacity }], 260, 300, 'ease-out');
+}
+function leave(b, at) {
+  const g = b.cloneNode(true);
+  for (const e of g.querySelectorAll('.light')) e.remove();
+  g.classList.remove('low', 'hit'); g.classList.add('ghost'); g.inert = true;
+  Object.assign(g.style, { left: `${at.x}px`, top: `${at.y}px`, transform: '' });
+  document.body.append(g);
+  g.animate([{ scale: 1, opacity: 1 }, { scale: 0.78, opacity: 0 }], { duration: 240, easing: 'cubic-bezier(.4, 0, 1, 1)', fill: 'forwards' });
+  setTimeout(() => g.remove(), 240);
+}
+function glide(was) {
+  for (const b of was.keys()) b.glide?.cancel();
+  if (calm.matches) return;
+  let fresh = 0;
+  for (const [b, to] of floating()) {
+    const at = was.get(b);
+    if (!at) { born(b, 55 * Math.min(fresh++, 6)); continue; }
+    const x = at.x + at.width / 2 - to.x - to.width / 2, y = at.y + at.height / 2 - to.y - to.height / 2; // middles: they hold still while an icon grows
+    if (Math.abs(x) + Math.abs(y) > 1) b.glide = b.animate([{ translate: `${x}px ${y}px` }, { translate: '0 0' }], { duration: 460, easing: SOFT });
+  }
+  for (const [b, at] of was) if (!b.isConnected) leave(b, at);
+}
+
+// An icon with rings is taller: plain icons in the same line move down so that all circles are level.
+function level(row) {
+  for (const b of row) b.classList.remove('low');
+  const tops = row.map(b => b.offsetTop), lines = new Set(tops.filter((_, i) => row[i].classList.contains('big')));
+  row.forEach((b, i) => b.classList.toggle('low', lines.has(tops[i]) && !b.classList.contains('big')));
+}
+
+// While only icons float, those of the web pages wait behind the last job icon: level with it, each 7 px further right, up to five.
+// Behind an icon with rings they would tangle with the rings, so there they stand beside it. Offsets are used because moves in progress do not change them.
+let room = 0;
 function tuck(s, last) {
-  const nav = $('web'), on = s.fold && s.bare && s.tuck && !nav.hidden && !!last;
+  const nav = $('web'), mini = $('mini'), sites = [...nav.children].reverse(), on = s.fold && s.bare && s.tuck && !nav.hidden && !!last;
   document.body.classList.toggle('tuck', on);
-  if (!on) { nav.style.transform = ''; return; }
-  const p = last.getBoundingClientRect(), top = $('box').getBoundingClientRect().bottom + parseFloat(getComputedStyle(nav).marginTop) + 4; // where the first icon stands when not moved
-  const free = last.classList.contains('big') || last.querySelector('.ask:not([hidden])');
-  nav.style.transform = free ? `translateY(${p.bottom - top}px)` : `translate(-9px, ${p.top + 13 - top}px)`;
+  const n = Math.min(5, sites.length), big = on && last.classList.contains('big'), want = on ? 7 * n + (big ? 41 : 0) : 0;
+  if (want !== room) { mini.style.paddingRight = want ? `${want}px` : ''; room = want; }
+  if (!on) { for (const b of sites) b.style.transform = b.style.opacity = ''; return; }
+  const x = big ? mini.offsetLeft + mini.offsetWidth - 30 - 7 * (n - 1) : mini.offsetLeft + last.offsetLeft + 27, y = mini.offsetTop + last.offsetTop + (big ? 50 : 33); // the middle of the icon's circle
+  sites.forEach((b, i) => {
+    b.style.transform = `translate(${x + 7 * Math.min(i + 1, n) - nav.offsetLeft - b.offsetLeft - 24}px, ${y - nav.offsetTop - b.offsetTop - 24}px) scale(.96)`;
+    b.style.opacity = i < n ? '' : 0;
+  });
 }
 
 function newCard(id) {
@@ -222,10 +273,16 @@ function drawMini(m, j) {
 const news = button('', '', () => widget.update());
 news.append(art(el('span', 'arrow'), '<svg viewBox="0 0 14 14" width="14" height="14"><path d="M7 1v8M3.500 5.800 7 9.300l3.500-3.500M1.500 12.800h11"/></svg>'), el('b'), el('span', 'more'));
 $('news').append(news);
-function drawNews(n) {
-  $('news').hidden = !n;
+// what was just installed in Claude Code; pressing it opens the list
+const added = button('', '', () => widget.seeAdded());
+added.append(art(el('span', 'arrow'), '<svg viewBox="0 0 14 14" width="14" height="14"><path d="M7 1.500v11M1.500 7h11"/></svg>'), el('b'), el('span', 'more', 'กดเพื่อดู'));
+$('news').append(added);
+function drawNews(n, a) {
+  $('news').hidden = !n && !a.length;
+  $('news').className = `hit ${n?.st || ''}`;
+  news.hidden = !n; added.hidden = !a.length;
+  if (a.length) { const t = `ติดตั้งใหม่: ${a[0].name}${a.length > 1 ? ` และอีก ${a.length - 1} รายการ` : ''}`; set(added.children[1], t); added.title = a.map(x => x.name).join('\n'); added.setAttribute('aria-label', t); }
   if (!n) return;
-  $('news').className = `hit ${n.st}`;
   news.disabled = n.st === 'busy';
   set(news.children[1], n.st === 'busy' ? 'กำลังอัปเดต…' : n.st === 'fail' ? 'อัปเดตไม่สำเร็จ' : `มีรุ่นใหม่ ${n.version}`);
   set(news.children[2], n.st === 'busy' ? 'จะปิดแล้วเปิดใหม่เอง' : n.st === 'fail' ? 'กดเพื่อลองใหม่' : 'กดเพื่ออัปเดต');
@@ -234,9 +291,10 @@ function drawNews(n) {
 
 const gone = new Map(); // when a job seen in the row ended: its icon stays five more seconds
 function draw(s) {
-  document.body.className = `${s.mood} ${s.fold ? 'fold' : ''} ${s.fold && s.bare ? 'bare' : ''} ${s.platform}`;
+  const was = floating();
+  document.body.className = `${document.body.classList.contains('tuck') ? 'tuck ' : ''}${s.mood} ${s.fold ? 'fold' : ''} ${s.fold && s.bare ? 'bare' : ''} ${s.platform}`;
   set($('sum'), s.sum); $('sum').title = s.sum;
-  drawNews(s.news);
+  drawNews(s.news, s.added);
   drawWeb(s.web);
   for (const k of ['quota', 'sys', 'set']) $(k).setAttribute('aria-pressed', s.open.includes(k));
   const ids = new Set(s.jobs.map(j => j.id)), want = [], row = [];
@@ -266,7 +324,9 @@ function draw(s) {
   for (const [id, m] of minis) if (!row.includes(m.root)) { m.root.remove(); minis.delete(id); gone.delete(id); }
   if (!row.length && s.fold) { if (!heads.idle) { heads.idle = el('div', 'bubble hit idle'); const b = button('planet', 'ผู้ช่วย AI ว่างอยู่', () => widget.fold()); b.append(art(el('span', 'who'), Icons.character('bot', 34))); heads.idle.append(b); } row.push(heads.idle); }
   if (row.length !== $('mini').children.length || row.some((e, i) => $('mini').children[i] !== e)) $('mini').replaceChildren(...row);
+  level(row);
   tuck(s, row.at(-1));
+  glide(was);
   widget.size($('box').getBoundingClientRect().height + ($('web').hidden ? 0 : $('web').getBoundingClientRect().height));
 }
 
@@ -279,7 +339,8 @@ $('hide').addEventListener('click', () => widget.hide());
 $('head').addEventListener('pointerdown', e => { if (e.button === 0 && !e.target.closest('button')) { $('head').setPointerCapture(e.pointerId); widget.drag(true); } });
 for (const k of ['pointerup', 'pointercancel']) $('head').addEventListener(k, () => widget.drag(false));
 let over = null;
-const touch = on => { if (on !== over) { over = on; widget.hit(on); } };
-document.addEventListener('mousemove', e => touch(!!document.elementFromPoint(e.clientX, e.clientY)?.closest('.hit')));
+// the answer buttons stay put under the pointer: they do not open the folded window
+const touch = (on, still = false) => { if (`${on}${still}` !== over) { over = `${on}${still}`; widget.hit(on, still); } };
+document.addEventListener('mousemove', e => { const t = document.elementFromPoint(e.clientX, e.clientY); touch(!!t?.closest('.hit'), !!t?.closest('.bubble .ask')); });
 document.addEventListener('mouseleave', () => touch(false));
 widget.onState(draw);
