@@ -3,7 +3,7 @@ const { app, BrowserWindow, Tray, Menu, nativeImage, screen, ipcMain, shell, net
 const fs = require('fs');
 const path = require('path');
 const S = require('../src/store');
-const { view, openable } = require('../src/view');
+const { view, clear, openable } = require('../src/view');
 const U = require('../src/update');
 const { Commands } = require('../src/programs');
 const { Web } = require('../src/web');
@@ -227,6 +227,7 @@ const fileOf = (id, i) => { const j = view().jobs.find(x => x.id === id); return
 ipcMain.on('open', (e, id, i) => { const f = from(e) && fileOf(id, i); if (openable(f)) shell.openPath(f); });
 ipcMain.on('folder', (e, id) => { const f = from(e) && fileOf(id, 0); if (openable(f)) shell.showItemInFolder(f); });
 ipcMain.on('remove', (e, id) => { if (from(e)) { S.remove(String(id)); push(); } });
+ipcMain.on('clear', e => { if (from(e)) { guard(clear); push(); } });
 ipcMain.on('answer', (e, id, say) => { if (from(e) && !shot) require('../src/answer').answer(String(id), say).then(push, push); });
 
 function sidePicture(k) {

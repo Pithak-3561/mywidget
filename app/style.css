@@ -30,6 +30,7 @@ body.run #ping { border-color: #35D6F2; animation: ping 1.8s ease-out infinite; 
 .fold #list { display: none; }
 #list h3 { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; margin: 9px 0 0 4px; white-space: pre; }
 h3.ai { color: var(--run); } h3.gen { color: var(--gen); } h3.cmd { color: var(--cmd); }
+.clear { margin-left: auto; padding: 3px 11px; border-radius: 10px; background: #ffffff1c; border: 1.2px solid #ffffff24; color: #E3ECFB; font-size: 12px; font-weight: 500; } .clear:hover { background: #ffffff33; border-color: #fff; }
 .none { color: var(--soft); padding: 8px; }
 
 .card { --c: var(--stale); --g: linear-gradient(90deg, #64748B, #94A3B8); position: relative; margin-top: 6px; padding: 9px 14px 11px; border-radius: 14px; background: #ffffff17; animation: enter .4s ease-out; }

@@ -12,7 +12,7 @@ const S = require('../src/store');
 const { handle } = require('../src/hook');
 const { question, yesno, reply } = require('../src/question');
 const git = require('../src/git');
-const { view, fileTiles } = require('../src/view');
+const { view, clear, fileTiles } = require('../src/view');
 const settings = require('../src/settings');
 const { answer, session } = require('../src/answer');
 const { commandSort } = require('../src/commands');
@@ -117,4 +117,13 @@ test('long commands are recognised', () => {
   assert.equal(commandSort('cd x && FOO=1 npm run build')[0], 'build');
   assert.equal(commandSort('python3 -m pytest -q')[0], 'test');
   assert.equal(commandSort('ls'), null);
+});
+test('clearing takes away what is over, and nothing else', () => {
+  const file = path.join(box, 'clear.mp4'); fs.writeFileSync(file, 'x');
+  const old = S.now() - 5000, ids = () => S.list(S.tasksDir()).map(f => path.basename(f, '.json')).filter(x => x.startsWith('z-')).sort();
+  S.save('z-done', { status: 'done', file }); S.save('z-fail', { status: 'fail' }); S.save('z-run', { status: 'run', kind: 'claude' }); S.save('z-wait', { status: 'wait', kind: 'claude' }); S.save('z-stale', { status: 'run', kind: 'claude' });
+  S.writeJson(S.taskFile('z-stale'), { ...S.load('z-stale'), updated: old });
+  S.mate('z-stale', 'mcp', 'chrome', { type: 'chrome', name: 'Chrome' });
+  clear();
+  assert.deepEqual(ids(), ['z-run', 'z-wait']); assert.ok(fs.existsSync(file)); assert.ok(!S.list(S.teamDir()).some(f => path.basename(f).startsWith('z-stale-')));
 });

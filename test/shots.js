@@ -16,6 +16,7 @@ S.save('claude-a', { title: 'ปรับหน้าตา widget', detail: q, 
 S.save('claude-b', { title: 'แก้เพลงนะ ไม่ต้องแก้เนื้อหา', detail: 'เลือกแบบไหนดีครับ แล้วให้ผมเริ่มเรนเดอร์ v9 แบบ 4K ด้วยเพลงนั้นเลยไหม?', status: 'wait', kind: 'claude', project: '2026', started: at - 1, files: songs, file: songs[0] });
 S.save('claude-c', { title: 'แก้ระบบอนุมัติ', detail: 'กำลังแก้ไฟล์ order.js', status: 'run', kind: 'claude', project: 'shop', started: at - 2, git: { kind: 'gitlab-own', name: 'บริษัท', host: 'git.example.com', path: 'team/shop' } });
 S.mate('claude-c', 'agent', 'x1', { type: 'Explore', name: 'สำรวจโค้ด' }); S.mate('claude-c', 'watch', 'w1', { type: 'watch', name: 'เฝ้า build' }); S.mate('claude-c', 'mcp', 'chrome', { type: 'chrome', name: 'Chrome', status: 'idle' });
+S.save('claude-d', { title: 'ทำสรุปเสร็จแล้ว', detail: 'ส่งคำตอบให้คุณแล้ว', status: 'done', kind: 'claude', project: 'shop', started: at - 3 });
 S.save('render', { title: 'เรนเดอร์วิดีโอ', detail: 'เฟรม 1,205 จาก 4,820', status: 'run', kind: 'gen', done: 25, total: 100, started: at });
 S.save('cmd-1', { title: 'npm run build', detail: 'กำลังรันคำสั่ง', status: 'run', kind: 'cmd', sort: 'build', project: 'shop', started: at + 380 });
 

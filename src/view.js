@@ -70,4 +70,12 @@ function view(now = S.now()) {
   const wait = jobs.filter(j => j.st === 'wait').length, run = jobs.filter(j => j.st === 'run').length;
   return { jobs, mood: wait ? 'wait' : run ? 'run' : jobs.length ? 'done' : 'idle', sum: wait ? `รอคำตอบ ${wait} งาน` : run ? `กำลังทำ ${run} งาน` : jobs.length ? 'เสร็จทุกงาน' : 'ผู้ช่วย AI' };
 }
-module.exports = { view, openable, fileTiles, span };
+// takes every job that is over off the list; running and waiting ones stay, and no result file is touched
+const OVER = ['done', 'fail', 'stale'];
+function clear(now = S.now()) {
+  for (const j of view(now).jobs.filter(x => OVER.includes(x.st))) {
+    S.remove(j.id);
+    for (const f of S.list(S.teamDir())) if (path.basename(f).startsWith(j.id + '-')) fs.rmSync(f, { force: true });
+  }
+}
+module.exports = { clear, view, openable, fileTiles, span };

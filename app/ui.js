@@ -235,9 +235,15 @@ function draw(s) {
     const jobs = s.jobs.filter(j => j.group === g);
     if (!jobs.length) continue;
     if (!heads[g]) { heads[g] = el('h3'); heads[g].append(art(el('span'), Icons.character(GROUPS[g][1], 24)), el('span')); }
-    set(heads[g].lastChild, `${GROUPS[g][0]}  ${jobs.length}`); heads[g].className = g; want.push(heads[g]);
+    set(heads[g].children[1], `${GROUPS[g][0]}  ${jobs.length}`); heads[g].className = g; want.push(heads[g]);
     for (const j of jobs) { if (!cards.has(j.id)) cards.set(j.id, newCard(j.id)); drawCard(cards.get(j.id), j); want.push(cards.get(j.id).root); }
   }
+  const over = s.jobs.filter(j => ['done', 'fail', 'stale'].includes(j.st)).length;
+  if (over) { // at the right of the first heading
+    heads.clear ??= button('clear', 'นำรายการที่จบแล้วออกทั้งหมด (ไม่ลบไฟล์)', () => widget.clear());
+    set(heads.clear, `ล้างที่จบแล้ว ${over}`);
+    if (heads.clear.parentNode !== want[0]) want[0].append(heads.clear);
+  } else heads.clear?.remove();
   if (!want.length) { heads.none ??= el('p', 'none', 'พร้อมรับงานใหม่ เมื่อคุณสั่งงาน AI รายการจะแสดงที่นี่'); want.push(heads.none); }
   if (want.length !== $('list').children.length || want.some((e, i) => $('list').children[i] !== e)) $('list').replaceChildren(...want);
   for (const j of s.jobs) {
