@@ -21,7 +21,16 @@ jobs:
       - if: runner.os == 'macOS'
         run: which tmux || brew install tmux
       - run: npm ci
-      - run: npm test
+      - name: Run the tests
+        shell: bash
+        run: npm test 2>&1 | tee test.log
+      - name: Say which test failed
+        if: failure()
+        shell: bash
+        run: |
+          test -e test.log || exit 0
+          text=$(sed -n '/failing tests/,$p' test.log | head -60 | sed 's/%/%25/g' | awk '{printf "%s%%0A", $0}')
+          echo "::error title=Failing tests::$text"
       - name: Install the way a user does, then check the window opens
         shell: bash
         run: |
